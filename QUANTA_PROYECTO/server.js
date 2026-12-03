@@ -13,7 +13,7 @@ if(fs.existsSync(envFile))for(const line of fs.readFileSync(envFile,'utf8').spli
   process.env[m[1]]=m[2].replace(/^['"]|['"]$/g,'');
 }
 const PORT=Number(process.env.QUANTA_PORT||3000);
-const END=Date.parse(process.env.QUANTA_TOURNAMENT_END||'2026-12-06T02:59:59Z');
+const END=Date.parse(process.env.QUANTA_TOURNAMENT_END||'2026-12-09T02:59:59Z');
 const DATA_DIR=path.resolve(__dirname,process.env.QUANTA_DATA_DIR||'private-data');
 const DB_PATH=path.join(DATA_DIR,'accounts.json');
 const BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
@@ -229,8 +229,8 @@ async function route(req,res){
 const server=http.createServer((req,res)=>{
   Promise.resolve(route(req,res)).catch(e=>{console.error(e);if(!res.headersSent)error(res,500,'Error interno del servidor.');else res.end();});
 });
-server.listen(PORT,process.env.QUANTA_HOST||'127.0.0.1',()=>{
-  console.log(`QUANTA activo: http://127.0.0.1:${PORT}`);
+server.listen(PORT,process.env.QUANTA_HOST||'0.0.0.0',()=>{
+  console.log(`QUANTA activo: http://0.0.0.0:${PORT}`);
   console.log(`Preguntas: ${BANK.length} · SMTP: ${smtpEnabled?'configurado':'no configurado'} · cierre: ${new Date(END).toISOString()}`);
   console.log('No publiques esta aplicación sin HTTPS, copias de seguridad y una revisión de seguridad.');
 });
