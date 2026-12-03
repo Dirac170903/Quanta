@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QUANTA — Simulador 3D y Torneo Científico</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Three.js (3D Rendering) & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- KaTeX for crisp LaTeX Math Rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+  <!-- Google Font: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #e2e8f0;
+    }
+    canvas {
+      display: block;
+      outline: none;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    /* Estilo del Slider con la paleta de color */
+    input[type=range] {
+      accent-color: #06b6d4;
+    }
+
+    .hidden { display:none !important; }
+    .quanta-input { display:block; width:100%; margin-top:7px; padding:12px 13px; background:rgba(2,6,23,.85);border:1px solid #334155; border-radius:9px;color:#f1f5f9;outline:none;font-size:14px; }
+    .quanta-input:focus { border-color:#22d3ee;box-shadow:0 0 0 2px rgba(6,182,212,.15); }
+    .quanta-primary {width:100%; margin-top:6px; padding:12px 15px; background:linear-gradient(100deg,#f97316,#9333ea,#06b6d4);border-radius:10px;color:white;font-weight:700;font-size:13px;}
+    button:disabled { cursor:not-allowed; opacity:.55; }
+    @media (prefers-reduced-motion:reduce) { * {scroll-behavior:auto!important;transition:none!important;animation:none!important} }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col justify-between">
+
+
+  <!-- FONDO 3D PERSISTENTE PARA EL TORNEO -->
+  <div id="bgSimLayer" class="hidden fixed inset-0 z-0 pointer-events-none overflow-hidden">
+    <div id="bgSimCanvasMount" class="w-full h-full"></div>
+    <div class="absolute inset-0 bg-slate-950/55 backdrop-blur-[1px]"></div>
+  </div>
+
+  <!-- TOP BAR / HEADER -->
+  <header class="w-full glass-panel sticky top-0 z-50 border-b border-slate-800 px-4 py-3 sm:px-8 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-orange-500 via-purple-600 to-cyan-400 flex items-center justify-center font-mono font-bold text-white shadow-lg shadow-purple-500/20 text-lg">
+        ℏ
+      </div>
+      <div>
+        <h1 class="font-mono font-black text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-purple-400 to-cyan-400 uppercase">
+          QUANTA
+        </h1>
+        <p class="text-xs text-slate-400 font-mono -mt-1">Serie 01 · Física aplicada al diseño</p>
+      </div>
+    </div>
+    
+    <div class="flex items-center gap-2 bg-slate-900/80 px-3.5 py-1.5 rounded-full border border-purple-500/30 text-xs font-mono">
+      <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+      <span class="text-slate-300">Modo Activo: <span id="modeLabelDisplay" class="text-cyan-400 font-bold">(m=3, n=1)</span></span>
+    </div>
+
+    <nav class="flex flex-wrap items-center gap-2.5" aria-label="Navegación QUANTA">
+      <div class="flex items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-950/85 p-1">
+        <button id="tabSimBtn" class="px-3 py-2 rounded-lg font-mono text-xs font-semibold bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white transition">Simulador 3D</button>
+        <button id="tabQuizBtn" class="group relative px-3.5 py-2 rounded-lg font-mono text-xs font-bold text-white bg-gradient-to-r from-orange-500/25 via-purple-600/30 to-cyan-500/25 border border-orange-400/75 shadow-[0_0_20px_rgba(249,115,22,0.4)] hover:shadow-[0_0_26px_rgba(6,182,212,0.6)] hover:scale-[1.03] transition-all flex items-center gap-2">
+          <span class="text-sm leading-none" aria-hidden="true">🏆</span>
+          <span>Torneo QUANTA</span>
+          <span class="px-1.5 py-0.5 text-[9px] uppercase tracking-wider rounded-full bg-gradient-to-r from-orange-500 to-pink-500 text-white font-extrabold animate-pulse">Jugar</span>
+        </button>
+      </div>
+      <button id="accountButton" class="text-xs font-mono px-3 py-2 rounded-xl border border-cyan-500/30 bg-cyan-950/30 text-cyan-200 hover:bg-cyan-900/40">Crear cuenta / Iniciar sesión</button>
+      <button id="logoutButton" class="hidden text-xs text-slate-400 px-2 py-2 rounded-lg hover:text-white" title="Cerrar sesión">Salir</button>
+    </nav>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main id="simSection" class="relative z-10 w-full max-w-7xl mx-auto px-4 py-6 flex-1 flex flex-col lg:flex-row gap-6">
+
+    <!-- 3D VIEWPORT CONTAINER -->
+    <div class="lg:w-2/3 flex flex-col gap-4">
+      <div class="relative w-full h-[450px] sm:h-[520px] rounded-2xl overflow-hidden glass-panel border border-slate-800 shadow-2xl">
+        
+        <!-- 3D Canvas -->
+        <div id="canvasContainer" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+        <!-- Canvas Overlay Controls -->
+        <div class="absolute top-4 left-4 pointer-events-none flex flex-col gap-1 text-xs font-mono text-slate-400">
+          <div class="glass-panel px-3 py-1.5 rounded-lg border border-slate-700/50 flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+            <span>Arrastra para rotar 3D | Zoom con rueda</span>
+          </div>
+        </div>
+
+        <button id="btnResetCam" class="absolute bottom-4 right-4 glass-panel hover:bg-slate-800 text-xs font-mono text-slate-300 px-3 py-2 rounded-lg border border-slate-700 transition flex items-center gap-2 shadow-md">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          Restablecer cámara
+        </button>
+
+        <!-- Current Color Scale Legend -->
+        <div class="absolute bottom-4 left-4 glass-panel px-3 py-2 rounded-lg border border-slate-700/50 flex flex-col gap-1 text-[10px] font-mono">
+          <span class="text-slate-400">Amplitud u(x,y,t)</span>
+          <div class="w-36 h-2.5 rounded bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-400"></div>
+          <div class="flex justify-between text-slate-500 mt-0.5">
+            <span>−Máx</span>
+            <span>0 (Nodo)</span>
+            <span>+Máx</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- LaTeX Equation Overlay Card -->
+      <div class="glass-panel p-4 rounded-xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-mono text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-cyan-400 uppercase tracking-widest font-semibold">Ecuación de Onda Solución</span>
+          <div id="mathEquation" class="text-sm sm:text-base text-slate-100 overflow-x-auto py-1"></div>
+        </div>
+        <div class="text-right text-xs text-slate-400 font-mono hidden sm:block">
+          <div>Membrana Cuadrada 2D</div>
+          <div class="text-slate-500">Condiciones de Borde Fijas</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLS & SELECTION PANEL -->
+    <div class="lg:w-1/3 flex flex-col gap-5">
+      
+      <!-- Preset Modes Selector -->
+      <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col gap-4">
+        <h2 class="font-mono text-sm uppercase text-slate-300 font-semibold flex items-center justify-between">
+          <span>Modos Predeterminados</span>
+          <span class="text-xs font-normal text-cyan-400">QUANTA 2026</span>
+        </h2>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button data-m="3" data-n="1" class="mode-btn active bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white font-mono text-xs py-2 px-3 rounded-lg font-medium shadow-md transition hover:opacity-90">
+            (3, 1) <span class="block text-[9px] opacity-80 font-sans">Long Sleeve</span>
+          </button>
+          <button data-m="2" data-n="2" class="mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white">
+            (2, 2) <span class="block text-[9px] opacity-75 font-sans">Degenerado</span>
+          </button>
+          <button data-m="5" data-n="3" class="mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white">
+            (5, 3) <span class="block text-[9px] opacity-75 font-sans">Alta Frec.</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Simulation Parameters Form -->
+      <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col gap-5">
+        <h2 class="font-mono text-sm uppercase text-slate-300 font-semibold border-b border-slate-800 pb-2">
+          Parámetros Numéricos
+        </h2>
+
+        <!-- Mode m Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="sliderM" class="text-slate-300">Armónico X (<span id="mathParamM"></span>):</label>
+            <span id="valM" class="text-orange-400 font-bold">3</span>
+          </div>
+          <input type="range" id="sliderM" min="1" max="8" value="3" step="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+        </div>
+
+        <!-- Mode n Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="sliderN" class="text-slate-300">Armónico Y (<span id="mathParamN"></span>):</label>
+            <span id="valN" class="text-purple-400 font-bold">1</span>
+          </div>
+          <input type="range" id="sliderN" min="1" max="8" value="1" step="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+        </div>
+
+        <!-- Amplitude Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="sliderAmp" class="text-slate-300">Amplitud (<span id="mathParamA"></span>):</label>
+            <span id="valAmp" class="text-cyan-400 font-bold">1.0</span>
+          </div>
+          <input type="range" id="sliderAmp" min="0.2" max="2.5" value="1.0" step="0.1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+        </div>
+
+        <!-- Speed Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="sliderSpeed" class="text-slate-300">Frecuencia (<span id="mathParamOmega"></span>):</label>
+            <span id="valSpeed" class="text-slate-300">1.0x</span>
+          </div>
+          <input type="range" id="sliderSpeed" min="0" max="3" value="1.0" step="0.1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+        </div>
+
+        <!-- Action Play/Pause Button -->
+        <div class="pt-2 flex gap-3">
+          <button id="btnPlayPause" class="flex-1 bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 hover:opacity-90 text-white font-mono text-xs py-3 px-4 rounded-xl font-semibold shadow-lg transition flex items-center justify-center gap-2">
+            <svg id="iconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <svg id="iconPlay" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span id="lblPlayPause">Pausar Animación</span>
+          </button>
+
+          <button id="btnToggleMesh" class="glass-panel hover:bg-slate-800 text-slate-300 px-4 py-3 rounded-xl border border-slate-700 text-xs font-mono transition" title="Alternar Malla de Hilo">
+            📐 Malla
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+
+  <!-- TORNEO / Progreso por cuenta — con simulación 3D activa de fondo -->
+  <main id="quizSection" class="hidden relative z-10 w-full max-w-7xl mx-auto px-4 py-7 flex-1 flex flex-col gap-6">
+    <!-- Nodos ocultos de compatibilidad para evitar errores si app.js los actualiza -->
+    <span id="seenCount" class="hidden" aria-hidden="true"></span>
+    <span id="remainingCount" class="hidden" aria-hidden="true"></span>
+    <div id="seenBar" class="hidden" aria-hidden="true"></div>
+
+    <div class="glass-panel rounded-2xl overflow-hidden border border-purple-500/30 shadow-2xl">
+      <div class="h-1 bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-400"></div>
+      <div class="p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-[.22em] font-bold text-orange-400">Divulgación · Desafío · Comunidad</p>
+          <h2 class="font-mono font-black text-2xl sm:text-3xl text-white mt-2">QUANTA CHALLENGE <span class="text-cyan-400">2026</span></h2>
+          <p class="text-sm text-slate-300 mt-3 max-w-2xl leading-relaxed">Una competencia diaria de divulgación científica, descubrimientos y actualidad en física y astronomía. Cada ronda presenta 10 preguntas aleatorias con 15 segundos por respuesta y bonificación por rapidez.</p>
+          <p class="text-xs text-slate-400 mt-2">3 intentos por día · Puntaje acumulativo · Preguntas aleatorias sin repetir · Sin acceso con Google ni redes sociales</p>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-700 rounded-xl py-3 px-5 text-center shrink-0">
+          <p class="text-[10px] uppercase font-mono text-slate-400">Cierre 05/12/2026 · Chile</p>
+          <div id="countdown" class="text-lg mt-1 font-mono font-bold text-cyan-300 whitespace-nowrap">Calculando...</div>
+        </div>
+      </div>
+    </div>
+    <div id="systemNotice" class="hidden p-4 bg-orange-500/15 border border-orange-500/40 text-orange-300 rounded-xl text-sm"></div>
+    <div class="flex items-center gap-2 flex-wrap justify-between">
+      <span id="modeBadge" class="font-mono text-[11px] text-slate-300 bg-slate-950/60 px-3 py-1.5 rounded-lg border border-slate-800">Detectando almacenamiento...</span>
+      <div class="flex items-center gap-2">
+        <button id="btnBackup" class="hidden text-xs font-mono bg-slate-950/75 border border-slate-700 px-3 py-2 rounded-lg text-cyan-300 hover:bg-slate-800">Exportar mis datos</button>
+        <label for="backupImport" class="cursor-pointer text-xs font-mono bg-slate-950/75 border border-slate-700 px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800">Importar respaldo local</label>
+        <input id="backupImport" type="file" accept="application/json,.json" class="hidden">
+      </div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <section class="lg:col-span-8 flex flex-col gap-5">
+        <div id="quizGate" class="glass-panel p-8 rounded-2xl text-center border border-slate-800 shadow-xl">
+          <div class="text-4xl mb-3">ℏ</div>
+          <h3 class="text-xl font-bold text-white mb-2">Tu desafío empieza aquí</h3>
+          <p class="text-sm text-slate-300 max-w-lg mx-auto leading-relaxed mb-5">Crea una cuenta con un nombre y PIN de cuatro dígitos. Usaremos el correo únicamente para recuperación cuando el torneo funcione en un servidor con envío de correo.</p>
+          <button id="btnOpenAuth" class="py-3 px-6 rounded-xl font-semibold font-mono text-sm text-white bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 shadow-lg hover:brightness-110 transition">Crear mi cuenta QUANTA</button>
+        </div>
+        <div id="quizLogged" class="hidden flex flex-col gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="glass-panel p-4 rounded-xl"><p class="text-xs text-slate-400 mb-1">Puntaje total</p><strong id="totalScore" class="text-xl font-mono text-cyan-300">0</strong></div>
+            <div class="glass-panel p-4 rounded-xl"><p class="text-xs text-slate-400 mb-1">Mejor ronda</p><strong id="bestScore" class="text-xl font-mono text-orange-300">0</strong></div>
+            <div class="glass-panel p-4 rounded-xl"><p class="text-xs text-slate-400 mb-1">Intentos hoy</p><strong id="attemptCount" class="text-xl font-mono text-purple-300">0/3</strong></div>
+          </div>
+          <div class="glass-panel p-5 sm:p-7 rounded-2xl relative min-h-[285px] shadow-xl">
+            <div id="startPanel" class="text-center flex flex-col gap-4 items-center justify-center min-h-[215px]">
+              <div class="text-[11px] font-mono tracking-widest uppercase text-cyan-400">Perfil activo: <span id="playerName">—</span></div>
+              <h3 class="text-2xl text-white font-bold">¿Preparado para competir?</h3>
+              <p id="startNote" class="text-sm text-slate-300 max-w-lg">Cada ronda selecciona 10 preguntas aleatorias inéditas para tu cuenta.</p>
+              <button id="startButton" class="px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 hover:brightness-110 disabled:opacity-40 shadow-lg">Comenzar ronda de 10 preguntas</button>
+            </div>
+            <div id="questionPanel" class="hidden flex flex-col gap-4">
+              <div class="flex justify-between items-center pb-3 border-b border-slate-700 font-mono text-xs">
+                <span class="text-slate-400">Pregunta <span id="qCount" class="text-white">1/10</span></span>
+                <span class="text-cyan-300">Ronda: <span id="currentScore">0</span> pts</span>
+              </div>
+              <div class="flex flex-wrap justify-between items-center gap-3">
+                <span id="qTopic" class="text-xs uppercase tracking-wider font-mono text-purple-400">Divulgación</span>
+                <span id="timerBadge" class="text-sm text-cyan-300 font-mono font-bold bg-slate-950/80 px-3 py-2 rounded-lg border border-slate-700">15.0 s</span>
+              </div>
+              <h3 id="questionText" class="text-lg font-semibold leading-relaxed text-white">Cargando pregunta...</h3>
+              <div id="optionsContainer" class="grid gap-2"></div>
+              <div id="feedbackBox" class="hidden rounded-xl bg-slate-950/90 border border-slate-700 p-4"><p id="feedbackLabel" class="text-sm text-cyan-300 font-semibold"></p><p id="feedbackReason" class="text-xs text-slate-300 mt-1.5 leading-relaxed"></p></div>
+            </div>
+            <div id="roundResult" class="hidden min-h-[215px] flex flex-col justify-center items-center text-center gap-4">
+              <p class="font-mono uppercase tracking-widest text-xs text-cyan-400">Ronda finalizada</p>
+              <h3 id="resultScore" class="text-3xl font-mono font-bold text-white">0 puntos</h3>
+              <p id="resultDetails" class="text-sm text-slate-300 max-w-lg"></p>
+              <p class="text-xs text-slate-400">Total acumulado: <strong id="resultTotal" class="text-cyan-300">0</strong> pts</p>
+              <div class="flex items-center gap-3 flex-wrap justify-center"><button id="nextRoundButton" class="px-5 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-purple-600 text-sm font-bold text-white disabled:opacity-40">Nueva ronda</button><button id="resultCloseButton" class="text-xs text-slate-300 border border-slate-700 rounded-xl px-5 py-3">Ver progreso</button></div>
+            </div>
+          </div>
+        </div>
+        <p id="toast" class="text-xs text-cyan-300 min-h-5"></p>
+      </section>
+      <aside class="lg:col-span-4 flex flex-col gap-5">
+        <div class="glass-panel p-5 rounded-2xl shadow-xl">
+          <div class="flex items-center justify-between mb-3"><h3 class="text-sm font-bold text-white uppercase font-mono">Ranking QUANTA</h3><span class="text-[11px] text-orange-400 font-mono">Top 10</span></div>
+          <p class="text-xs text-slate-400 leading-relaxed mb-4">Clasificación por puntos acumulados. Aquí solo se muestra el nombre elegido.</p>
+          <div id="rankingList" class="flex flex-col gap-2"></div>
+        </div>
+        <div class="glass-panel p-5 rounded-2xl shadow-xl">
+          <h3 class="font-semibold text-white text-sm mb-2">¿Cómo funciona el desafío?</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">Cada acierto vale <strong class="text-white">100 puntos + hasta 150 de bonificación</strong> según la rapidez. Una respuesta incorrecta o fuera de tiempo no suma puntos. Las preguntas se asignan de forma aleatoria en cada ronda sin repetirse dentro de tu cuenta.</p>
+          <p id="dataPrivacy" class="text-xs text-cyan-300/80 border-t border-slate-800 mt-3 pt-3 leading-relaxed"></p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- EDUCATIONAL SECTION / CONCEPTUAL BREAKDOWN -->
+  <section id="educationalSection" class="relative z-10 w-full max-w-7xl mx-auto px-4 py-8">
+    <div class="glass-panel p-6 sm:p-8 rounded-2xl border border-slate-800 flex flex-col gap-6">
+      
+      <div class="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-purple-400 to-cyan-400 tracking-wide">
+            Física Detrás del Diseño: QUANTA
+          </h2>
+          <p class="text-xs text-slate-400 font-mono mt-1">De la simulación física a diseños que puedes explorar y vestir</p>
+        </div>
+        <span class="bg-gradient-to-r from-orange-500/10 via-purple-500/10 to-cyan-500/10 text-cyan-400 border border-cyan-500/30 text-xs font-mono px-3 py-1 rounded-full w-fit">
+          Transferencia Tecnológica & Divulgación
+        </span>
+      </div>
+
+
+      <div class="rounded-2xl bg-gradient-to-r from-orange-500/10 via-purple-500/10 to-cyan-500/10 border border-purple-500/20 p-5 sm:p-6">
+        <p class="font-mono uppercase tracking-[.2em] text-xs font-semibold text-cyan-400 mb-2">Propósito de QUANTA</p>
+        <h3 class="text-xl sm:text-2xl font-bold text-slate-50 leading-snug mb-3">La ciencia no solo se estudia: también se explora, se comparte y se viste.</h3>
+        <p class="text-sm text-slate-300 leading-relaxed max-w-4xl">QUANTA transforma fenómenos de la física en experiencias visuales y piezas de indumentaria con identidad científica. Partimos de modelos matemáticos reales —como los modos normales de una membrana— para convertir sus estructuras, simetrías y patrones de vibración en propuestas de diseño. Nuestro objetivo es acercar el pensamiento científico a más personas mediante tres caminos complementarios: <strong class="text-white">simulación interactiva, aprendizaje lúdico y expresión textil</strong>.</p>
+        <p class="text-xs text-slate-400 leading-relaxed mt-3">Experimenta con los armónicos, observa cómo cambia la superficie y participa en el torneo para poner a prueba tus conocimientos. Cada interacción conecta una idea física con una experiencia concreta.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm text-slate-300">
+        
+        <!-- Concept 1 -->
+        <div class="flex flex-col gap-2 bg-slate-900/50 p-4 rounded-xl border border-slate-800/80">
+          <div class="flex items-center gap-2 text-orange-400 font-mono font-semibold">
+            <span class="w-6 h-6 rounded-full bg-orange-500/20 flex items-center justify-center text-xs">1</span>
+            <span>Modos Normales 2D</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Un modo normal es un patrón donde todos los puntos de la membrana oscilan sinusoidalmente con la misma frecuencia fija. Cada patrón está determinado por dos números enteros positivos <span id="mathConcept1"></span>.
+          </p>
+        </div>
+
+        <!-- Concept 2 -->
+        <div class="flex flex-col gap-2 bg-slate-900/50 p-4 rounded-xl border border-slate-800/80">
+          <div class="flex items-center gap-2 text-purple-400 font-mono font-semibold">
+            <span class="w-6 h-6 rounded-full bg-purple-500/20 flex items-center justify-center text-xs">2</span>
+            <span>Líneas Nodales (Negro)</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Las regiones donde la función se anula <span id="mathConcept2"></span> son <strong>líneas nodales</strong>, donde el desplazamiento de ese modo es nulo. Sus trazos organizan la composición visual de cada diseño QUANTA.
+          </p>
+        </div>
+
+        <!-- Concept 3 -->
+        <div class="flex flex-col gap-2 bg-slate-900/50 p-4 rounded-xl border border-slate-800/80">
+          <div class="flex items-center gap-2 text-cyan-400 font-mono font-semibold">
+            <span class="w-6 h-6 rounded-full bg-cyan-500/20 flex items-center justify-center text-xs">3</span>
+            <span>Amplitudes Máximas (Mapa de Calor)</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            La altura y los colores representan el <strong>desplazamiento instantáneo</strong> de la membrana. La visualización se calcula en tiempo real a partir de la solución analítica de la ecuación de ondas.
+          </p>
+        </div>
+
+      </div>
+
+      <!-- Footer Info -->
+      <div class="pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row justify-between items-center text-xs font-mono text-slate-500 gap-2">
+        <span>Proyecto Taller III — Licenciatura en Física, Universidad de Valparaíso</span>
+        <span>Desarrollado por Joaquín Villanueva</span>
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ACCESO PROPIO — sin proveedores OAuth -->
+  <div id="authModal" class="hidden fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-md flex justify-center items-center p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-label="Cuenta QUANTA" class="w-full max-w-md glass-panel rounded-2xl p-6 sm:p-7 border border-purple-500/35 shadow-2xl my-auto">
+      <div class="flex justify-between items-start mb-4"><div><p class="text-xs font-mono text-cyan-400 uppercase tracking-widest">Cuenta QUANTA</p><h2 class="text-2xl font-bold text-white mt-1">Tu puntaje, tu identidad</h2></div><button id="closeAuth" aria-label="Cerrar" class="text-slate-400 text-2xl hover:text-white">×</button></div>
+      <p class="text-xs text-slate-400 mb-4 leading-relaxed">Solo se necesita un nombre, una clave numérica y un correo para recuperar el acceso cuando esté habilitado el servidor de correo. Nunca solicitamos iniciar sesión con Google, Facebook ni otras cuentas.</p>
+      <div class="flex gap-1 rounded-lg bg-slate-950/70 p-1 mb-5">
+        <button data-auth-tab="login" class="px-3 py-2 rounded-lg text-xs font-mono bg-purple-600 text-white">Ingresar</button>
+        <button data-auth-tab="register" class="px-3 py-2 rounded-lg text-xs font-mono text-slate-300">Registrarme</button>
+        <button data-auth-tab="recover" class="px-3 py-2 rounded-lg text-xs font-mono text-slate-300">Recuperar</button>
+      </div>
+      <form id="form-login" class="flex flex-col gap-3">
+        <label class="text-xs text-slate-300">Nombre de usuario<input id="loginName" class="quanta-input" autocomplete="username" required minlength="3" maxlength="24" placeholder="Tu nombre QUANTA"></label>
+        <label class="text-xs text-slate-300">PIN de cuatro cifras<input id="loginPin" class="quanta-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required placeholder="••••"></label>
+        <button class="quanta-primary" type="submit">Entrar a mi cuenta</button>
+      </form>
+      <form id="form-register" class="hidden flex flex-col gap-3">
+        <label class="text-xs text-slate-300">Nombre público (3–24 caracteres)<input id="registerName" class="quanta-input" autocomplete="nickname" maxlength="24" minlength="3" required placeholder="El nombre que aparecerá en el ranking"></label>
+        <label class="text-xs text-slate-300">PIN de cuatro cifras<input id="registerPin" class="quanta-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required placeholder="••••"></label>
+        <label class="text-xs text-slate-300">Correo de recuperación (no es público)<input id="registerEmail" class="quanta-input" type="email" autocomplete="email" required placeholder="correo@ejemplo.cl"></label>
+        <button class="quanta-primary" type="submit">Crear cuenta privada</button>
+      </form>
+      <form id="form-recover" class="hidden flex flex-col gap-3">
+        <p id="recoveryHint" class="text-xs leading-relaxed text-slate-400"></p>
+        <label class="text-xs text-slate-300">Nombre de usuario<input id="recoverName" class="quanta-input" required placeholder="Tu nombre QUANTA"></label>
+        <label class="text-xs text-slate-300">Correo registrado<input id="recoverEmail" class="quanta-input" type="email" placeholder="correo@ejemplo.cl"></label>
+        <button id="btnRecoveryRequest" class="border border-purple-500/40 rounded-lg text-xs py-2.5 text-purple-200 hover:bg-purple-900/25" type="button">Enviar código al correo (modo servidor)</button>
+        <label class="text-xs text-slate-300">Código recibido o código de respaldo local<input id="recoverCode" class="quanta-input" required placeholder="Código de recuperación"></label>
+        <label class="text-xs text-slate-300">Nuevo PIN de cuatro cifras<input id="recoverNewPin" class="quanta-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••"></label>
+        <button class="quanta-primary" type="submit">Restablecer clave</button>
+      </form>
+      <div id="offlineRecoveryCode" class="hidden mt-4 p-4 border border-amber-500/40 bg-amber-500/10 rounded-xl">
+        <p class="text-xs text-amber-300 font-bold mb-2">Guarda este código. Solo se mostrará una vez.</p>
+        <div id="recoveryCode" class="text-lg text-white font-mono tracking-wider break-all"></div>
+        <p class="text-xs text-slate-400 mt-2">Si olvidas tu PIN en esta versión local, el correo NO podrá recuperarlo. Este código permite cambiarlo en el mismo navegador o desde un respaldo.</p>
+        <div class="flex gap-2 mt-3"><button id="btnCopyRecovery" type="button" class="text-xs border border-amber-500/40 px-3 py-2 rounded-lg text-amber-200">Copiar código</button><button id="btnRecoveryDone" type="button" class="text-xs bg-purple-600 px-3 py-2 rounded-lg text-white">Ya lo guardé</button></div>
+      </div>
+      <p id="authError" class="text-xs min-h-5 text-orange-400 mt-4" role="status"></p>
+      <p class="text-[11px] text-slate-500 leading-relaxed mt-3">Una clave de 4 dígitos es cómoda, pero no ofrece protección fuerte por sí sola. No guardes información sensible en el perfil.</p>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="relative z-10 w-full border-t border-slate-900 py-4 text-center text-xs font-mono text-slate-600">
+    QUANTA Apparel © 2026 — Ciencia, diseño e interacción
+  </footer>
+
+  <!-- THREE.JS SIMULATION LOGIC -->
+  <script>
+    // --- STATE VARIABLES ---
+    let modeM = 3;
+    let modeN = 1;
+    let amplitude = 1.0;
+    let speed = 1.0;
+    let isPlaying = true;
+    let showWireframe = true;
+    let time = 0;
+
+    // --- THREE.JS SETUP ---
+    const container = document.getElementById('canvasContainer');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f19);
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(3.5, 3.0, 4.5);
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // Orbit Controls
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(5, 8, 5);
+    scene.add(dirLight);
+
+    const pointLight = new THREE.PointLight(0xa855f7, 1.2, 10);
+    pointLight.position.set(0, 3, 0);
+    scene.add(pointLight);
+
+    // Grid Floor Helper
+    const gridHelper = new THREE.GridHelper(6, 20, 0x334155, 0x1e293b);
+    gridHelper.position.y = -1.2;
+    scene.add(gridHelper);
+
+    // --- MEMBRANE GEOMETRY SETUP ---
+    const resolution = 120;
+    const L = 2.5;
+
+    const geometry = new THREE.PlaneGeometry(L, L, resolution, resolution);
+    geometry.rotateX(-Math.PI / 2);
+
+    // Custom Color Interpolator (Orange -> Purple -> Cyan Gradient)
+    function getQuantaGradientColor(val) {
+      let norm = (val + 1) / 2; // [0, 1]
+      norm = Math.max(0, Math.min(1, norm));
+
+      const color = new THREE.Color();
+      if (norm < 0.5) {
+        // Interpolate Orange (#f97316) to Purple (#9333ea)
+        const t = norm * 2;
+        color.r = THREE.MathUtils.lerp(0.97, 0.57, t);
+        color.g = THREE.MathUtils.lerp(0.45, 0.20, t);
+        color.b = THREE.MathUtils.lerp(0.08, 0.91, t);
+      } else {
+        // Interpolate Purple (#9333ea) to Cyan (#06b6d4)
+        const t = (norm - 0.5) * 2;
+        color.r = THREE.MathUtils.lerp(0.57, 0.02, t);
+        color.g = THREE.MathUtils.lerp(0.20, 0.71, t);
+        color.b = THREE.MathUtils.lerp(0.91, 0.83, t);
+      }
+      return color;
+    }
+
+    // Material
+    const material = new THREE.MeshStandardMaterial({
+      side: THREE.DoubleSide,
+      wireframe: false,
+      roughness: 0.3,
+      metalness: 0.2,
+      vertexColors: true
+    });
+
+    const membraneMesh = new THREE.Mesh(geometry, material);
+    scene.add(membraneMesh);
+
+    // Wireframe Overlay Mesh
+    const wireframeMaterial = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.25
+    });
+    const wireframeMesh = new THREE.Mesh(geometry, wireframeMaterial);
+    scene.add(wireframeMesh);
+
+    // Frame
+    const frameGeo = new THREE.BoxGeometry(L + 0.1, 0.08, L + 0.1);
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+    const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+    frameMesh.position.y = 0;
+    scene.add(frameMesh);
+
+    // --- MATHEMATICAL WAVE COMPUTATION ---
+    const posAttribute = geometry.attributes.position;
+    const vertexCount = posAttribute.count;
+    const colors = new Float32Array(vertexCount * 3);
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    function updateWave(delta) {
+      if (isPlaying) {
+        time += delta * speed * 3.5;
+      }
+
+      const cosT = Math.cos(time);
+
+      for (let i = 0; i < vertexCount; i++) {
+        const x = posAttribute.getX(i);
+        const z = posAttribute.getZ(i);
+
+        const xNorm = (x + L / 2) / L;
+        const yNorm = (z + L / 2) / L;
+
+        const spatial = Math.sin(modeM * Math.PI * xNorm) * Math.sin(modeN * Math.PI * yNorm);
+        const u = amplitude * 0.4 * spatial * cosT;
+
+        posAttribute.setY(i, u);
+
+        const normVal = amplitude > 0 ? (spatial * cosT) / 1.0 : 0;
+        const col = getQuantaGradientColor(normVal);
+
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+
+      posAttribute.needsUpdate = true;
+      geometry.attributes.color.needsUpdate = true;
+      geometry.computeVertexNormals();
+    }
+
+    // --- KATEX MATH RENDERING ---
+    function updateLaTeXDisplay() {
+      const mathContainer = document.getElementById('mathEquation');
+      const latexStr = `u_{${modeM},${modeN}}(x,y,t) = ${amplitude.toFixed(1)} \\cdot \\sin\\left(${modeM}\\pi \\frac{x}{L}\\right) \\sin\\left(${modeN}\\pi \\frac{y}{L}\\right) \\cos(\\omega t)`;
+      
+      katex.render(latexStr, mathContainer, {
+        throwOnError: false,
+        displayMode: true
+      });
+
+      document.getElementById('modeLabelDisplay').innerText = `(m=${modeM}, n=${modeN})`;
+    }
+
+    function renderStaticMath() {
+      katex.render('m', document.getElementById('mathParamM'));
+      katex.render('n', document.getElementById('mathParamN'));
+      katex.render('A', document.getElementById('mathParamA'));
+      katex.render('\\omega', document.getElementById('mathParamOmega'));
+      katex.render('(m,n)', document.getElementById('mathConcept1'));
+      katex.render('u_{m,n}(x,y) = 0', document.getElementById('mathConcept2'));
+    }
+
+    // --- INTERACTIVE UI LISTENERS ---
+    
+    // Sliders
+    document.getElementById('sliderM').addEventListener('input', (e) => {
+      modeM = parseInt(e.target.value);
+      document.getElementById('valM').innerText = modeM;
+      updateLaTeXDisplay();
+      clearActivePresetBtns();
+    });
+
+    document.getElementById('sliderN').addEventListener('input', (e) => {
+      modeN = parseInt(e.target.value);
+      document.getElementById('valN').innerText = modeN;
+      updateLaTeXDisplay();
+      clearActivePresetBtns();
+    });
+
+    document.getElementById('sliderAmp').addEventListener('input', (e) => {
+      amplitude = parseFloat(e.target.value);
+      document.getElementById('valAmp').innerText = amplitude.toFixed(1);
+      updateLaTeXDisplay();
+    });
+
+    document.getElementById('sliderSpeed').addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      document.getElementById('valSpeed').innerText = `${speed.toFixed(1)}x`;
+    });
+
+    // Preset Buttons
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach(b => {
+          b.className = 'mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white';
+        });
+        btn.className = 'mode-btn active bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white font-mono text-xs py-2 px-3 rounded-lg font-medium shadow-md transition hover:opacity-90';
+
+        modeM = parseInt(btn.dataset.m);
+        modeN = parseInt(btn.dataset.n);
+        
+        document.getElementById('sliderM').value = modeM;
+        document.getElementById('sliderN').value = modeN;
+        document.getElementById('valM').innerText = modeM;
+        document.getElementById('valN').innerText = modeN;
+        
+        updateLaTeXDisplay();
+      });
+    });
+
+    function clearActivePresetBtns() {
+      modeBtns.forEach(b => {
+        b.className = 'mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white';
+      });
+    }
+
+    // Play / Pause Toggle
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const iconPlay = document.getElementById('iconPlay');
+    const iconPause = document.getElementById('iconPause');
+    const lblPlayPause = document.getElementById('lblPlayPause');
+
+    btnPlayPause.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      if (isPlaying) {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+        lblPlayPause.innerText = 'Pausar Animación';
+      } else {
+        iconPause.classList.add('hidden');
+        iconPlay.classList.remove('hidden');
+        lblPlayPause.innerText = 'Reanudar Animación';
+      }
+    });
+
+    // Wireframe Toggle
+    document.getElementById('btnToggleMesh').addEventListener('click', () => {
+      showWireframe = !showWireframe;
+      wireframeMesh.visible = showWireframe;
+    });
+
+    // Reset Camera
+    document.getElementById('btnResetCam').addEventListener('click', () => {
+      camera.position.set(3.5, 3.0, 4.5);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    });
+
+
+    // --- TRANSFERENCIA DEL SIMULADOR AL FONDO DEL TORNEO ---
+    window.quantaSim = {
+      isBackground: false,
+      setBackgroundMode(active) {
+        this.isBackground = Boolean(active);
+        const bgLayer = document.getElementById('bgSimLayer');
+        const bgMount = document.getElementById('bgSimCanvasMount');
+        const simContainer = document.getElementById('canvasContainer');
+        if (!bgLayer || !bgMount || !simContainer) return;
+
+        if (this.isBackground) {
+          bgLayer.classList.remove('hidden');
+          if (renderer.domElement.parentElement !== bgMount) {
+            bgMount.appendChild(renderer.domElement);
+          }
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        } else {
+          bgLayer.classList.add('hidden');
+          if (renderer.domElement.parentElement !== simContainer) {
+            simContainer.appendChild(renderer.domElement);
+          }
+          const width = simContainer.clientWidth || window.innerWidth;
+          const height = simContainer.clientHeight || 480;
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+          renderer.setSize(width, height);
+        }
+      }
+    };
+
+    // Window Resize Handler
+    window.addEventListener('resize', () => {
+      const isBg = window.quantaSim && window.quantaSim.isBackground;
+      const width = isBg ? window.innerWidth : container.clientWidth;
+      const height = isBg ? window.innerHeight : container.clientHeight;
+      if (width > 0 && height > 0) {
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+      }
+    });
+
+    // --- ANIMATION LOOP ---
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      updateWave(delta);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // --- INIT ON LOAD ---
+    window.onload = function() {
+      renderStaticMath();
+      updateLaTeXDisplay();
+      animate();
+    };
+  </script>
+
+<script>window.QUANTA_LOCAL_BANK = [{"id":"q0cfd5f6fe4e3cb03","question":"¿Qué lograron Pierre Agostini, Ferenc Krausz y Anne L'Huillier, ganadores del Nobel de Física 2023?","options":["Generar pulsos de luz de attosegundos para observar electrones","Construir el primer reactor de fusión comercial","Descubrir agua en Encélado","Fotografiar el núcleo de un átomo"],"correct":0,"topic":"Ciencia actual","explanation":"Un attosegundo es la trillonésima parte de un segundo, escala necesaria para seguir el movimiento de los electrones."},{"id":"qcd8b5dfc66501803","question":"¿Qué propiedad de una onda sonora determina principalmente qué tan agudo o grave percibimos un sonido?","options":["Su frecuencia","Su temperatura","Su amplitud","Su masa"],"correct":0,"topic":"Ondas y vibraciones","explanation":"A mayor frecuencia (más vibraciones por segundo), más agudo percibe el oído el sonido."},{"id":"qc88641b2f3f7b60f","question":"¿Qué astrofísica descubrió los primeros púlsares en 1967 al detectar pulsos de radio muy regulares?","options":["Donna Strickland","Chien-Shiung Wu","Katherine Johnson","Jocelyn Bell Burnell"],"correct":3,"topic":"Descubrimientos","explanation":"Jocelyn Bell Burnell identificó las señales periódicas de estrellas de neutrones en rápida rotación."},{"id":"qcd2b1cbad6421409","question":"Si dos ondas idénticas llegan al mismo punto en fase, ¿qué fenómeno ocurre?","options":["Efecto fotoeléctrico","Dispersión cromática","Fisión nuclear","Interferencia constructiva"],"correct":3,"topic":"Ondas y vibraciones","explanation":"Al coincidir crestas con crestas, sus amplitudes se suman en una interferencia constructiva."},{"id":"q5345bf126acf8144","question":"¿Qué galaxia espiral grande es nuestra vecina más cercana y colisionará con la Vía Láctea en miles de millones de años?","options":["Andrómeda (M31)","Gran Nube de Magallanes","Galaxia del Sombrero","Centaurus A"],"correct":0,"topic":"Astronomía moderna","explanation":"Andrómeda se encuentra a unos 2,5 millones de años luz y se acerca a la Vía Láctea."},{"id":"qe1a688086e2e966e","question":"¿Qué ocurre con el agua líquida cuando alcanza su punto de ebullición a presión constante?","options":["Sus moléculas se dividen en hidrógeno y oxígeno","Su temperatura sube al doble instantáneamente","Su temperatura se mantiene constante mientras pasa de líquido a gas","Aumenta su densidad hasta volverse sólida"],"correct":2,"topic":"Física cotidiana","explanation":"Durante el cambio de fase, la energía absorbida (calor latente) se usa para romper enlaces intermoleculares."},{"id":"q3fc0102940c18d1d","question":"¿Qué astrónoma descubrió la evidencia clave de la materia oscura al medir la rotación de galaxias espirales?","options":["Rosalind Franklin","Marie Curie","Vera Rubin","Ada Lovelace"],"correct":2,"topic":"Descubrimientos","explanation":"Vera Rubin observó que las estrellas exteriores de las galaxias giran tan rápido como las interiores, implicando masa invisible."},{"id":"q475864314d98d657","question":"¿Qué propiedad presentan ciertos materiales llamados superconductores al enfriarse por debajo de una temperatura crítica?","options":["Conducen electricidad sin resistencia eléctrica","Emiten luz ultravioleta constante","Se vuelven completamente transparentes","Pierden toda su masa gravitacional"],"correct":0,"topic":"Física cotidiana","explanation":"Al desaparecer la resistencia eléctrica, la corriente puede circular sin pérdidas de energía por calor."},{"id":"qa59dabee06c9db8a","question":"¿Por qué el desierto de Atacama en Chile es uno de los mejores lugares del planeta para la astronomía?","options":["Porque está más cerca de las estrellas que el resto de la Tierra","Porque no existe gravedad atmosférica en el norte","Porque la Luna nunca es visible desde Chile","Por su gran altitud, aire muy seco y cielos despejados casi todo el año"],"correct":3,"topic":"Astronomía en Chile","explanation":"La baja humedad y estabilidad atmosférica reducen al mínimo la distorsión de la luz estelar."},{"id":"qa265248dbd71120b","question":"¿Qué estudia principalmente el telescopio espacial Euclid de la Agencia Espacial Europea (ESA), lanzado en 2023?","options":["Los volcanes activos de Io","La materia oscura y la energía oscura del universo","El campo magnético de la Tierra","Las tormentas solares en Mercurio"],"correct":1,"topic":"Ciencia actual","explanation":"Euclid cartografía miles de millones de galaxias para entender la expansión acelerada del cosmos."},{"id":"q454eadc06ad1b021","question":"¿Quién demostró en su tesis doctoral de 1925 que las estrellas están compuestas principalmente de hidrógeno y helio?","options":["Henrietta Swan Leavitt","Cecilia Payne-Gaposchkin","Jocelyn Bell Burnell","Lise Meitner"],"correct":1,"topic":"Descubrimientos","explanation":"Cecilia Payne-Gaposchkin revolucionó la astrofísica al determinar la composición química estelar mediante espectros."},{"id":"q38e7246a3fe5de61","question":"¿Qué logró por primera vez el consorcio Event Horizon Telescope (EHT) en 2019?","options":["Aterrizar una sonda en un cometa","Detectar el bosón de Higgs","Obtener la primera imagen directa de la sombra de un agujero negro","Crear fusión nuclear sostenida en Marte"],"correct":2,"topic":"Ciencia actual","explanation":"El EHT combinó radiotelescopios de todo el planeta para fotografiar el agujero negro supermasivo M87*."},{"id":"qac2061d028a75240","question":"¿Por qué descubrimiento recibió Albert Einstein el Premio Nobel de Física en 1921?","options":["El descubrimiento del neutrón","La explicación del efecto fotoeléctrico","La teoría de la relatividad general","La invención del láser"],"correct":1,"topic":"Historia de la física","explanation":"Einstein explicó el efecto fotoeléctrico proponiendo que la luz está formada por cuantos de energía (fotones)."},{"id":"q6f1609646ee53325","question":"¿Por qué investigaciones se otorgó el Premio Nobel de Física 2022 a Alain Aspect, John Clauser y Anton Zeilinger?","options":["El descubrimiento de los exoplanetas","Experimentos con fotones entrelazados y ciencia de la información cuántica","El mapa de la radiación cósmica de fondo","La invención del microscopio electrónico"],"correct":1,"topic":"Ciencia actual","explanation":"Sus experimentos confirmaron el entrelazamiento cuántico y sentaron las bases de la computación y criptografía cuántica."},{"id":"qe0d7d696e10ec00b","question":"¿Qué física lideró el experimento de 1956 que demostró que la naturaleza distingue entre izquierda y derecha en desintegraciones débiles?","options":["Marie Curie","Fabiola Gianotti","Chien-Shiung Wu","Maria Goeppert Mayer"],"correct":2,"topic":"Descubrimientos","explanation":"El famoso 'experimento de Wu' comprobó la violación de la conservación de la paridad en la interacción débil."},{"id":"qf794b2546258ba64","question":"¿Qué es el 'horizonte de sucesos' de un agujero negro?","options":["La superficie sólida de hierro del agujero negro","El punto donde nace una estrella nueva","El anillo brillante de polvo alrededor de Saturno","La frontera a partir de la cual ni siquiera la luz puede escapar"],"correct":3,"topic":"Astronomía moderna","explanation":"Nada que cruce el horizonte de sucesos puede salir hacia el exterior debido a la intensa curvatura del espacio-tiempo."},{"id":"qfedb61674102ba9c","question":"¿Qué principio cuántico establece que no es posible conocer con precisión arbitraria la posición y el momento de una partícula a la vez?","options":["Ley de Hooke","Principio de Arquímedes","Ley de conservación de la carga","Principio de incertidumbre de Heisenberg"],"correct":3,"topic":"Física cuántica","explanation":"Es una propiedad fundamental de la naturaleza cuántica, no una limitación de los instrumentos."},{"id":"q4a00029cce8572d9","question":"¿Qué astrónomo formuló las tres leyes que describen las órbitas elípticas de los planetas alrededor del Sol?","options":["William Herschel","Claudio Ptolomeo","Johannes Kepler","Isaac Newton"],"correct":2,"topic":"Historia de la física","explanation":"Kepler analizó las observaciones de Tycho Brahe y concluyó que las órbitas planetarias son elipses."},{"id":"q9203d67c01ef12a0","question":"¿Qué matemática de la NASA calculó las trayectorias orbitales del primer vuelo espacial tripulado estadounidense y del Apolo 11?","options":["Katherine Johnson","Grace Hopper","Margaret Hamilton","Valentina Tereshkova"],"correct":0,"topic":"Historia de la física","explanation":"Katherine Johnson fue clave en la mecánica orbital de las misiones Mercury y Apolo."},{"id":"qd3b27a3a9624c6ff","question":"¿Qué científico visualizó patrones vibratorios en placas metálicas usando arena fina?","options":["Isaac Newton","Ernst Chladni","Niels Bohr","Albert Einstein"],"correct":1,"topic":"Historia de la física","explanation":"Ernst Chladni demostró cómo la arena se acumula en las líneas nodales formando figuras geométricas."},{"id":"qe51edc56de70906c","question":"¿Qué físico teórico predijo que los agujeros negros emiten una tenue radiación térmica y pueden evaporarse?","options":["Kip Thorne","Carl Sagan","Roger Penrose","Stephen Hawking"],"correct":3,"topic":"Física cuántica","explanation":"La radiación de Hawking combina efectos cuánticos cerca del horizonte de sucesos con la relatividad general."},{"id":"q315de1d6ebb2e9f6","question":"¿En qué principio físico se basan los audífonos con cancelación activa de ruido?","options":["Interferencia destructiva","Refracción atmosférica","Efecto túnel","Radiación de cuerpo negro"],"correct":0,"topic":"Física cotidiana","explanation":"Generan una onda sonora invertida que cancela el ruido ambiental mediante interferencia destructiva."},{"id":"q41e74ebfcb4efca6","question":"¿Qué científico predijo teóricamente la existencia de la antimateria (el positrón) en 1928?","options":["Ernest Rutherford","Robert Hooke","Paul Dirac","Isaac Newton"],"correct":2,"topic":"Física cuántica","explanation":"Al combinar mecánica cuántica y relatividad especial, Dirac predijo la antipartícula del electrón."},{"id":"q3ea0d6e3e1d04081","question":"¿Qué es la radiación cósmica de fondo de microondas?","options":["El viento solar que choca con la Luna","La radiación emitida por los teléfonos celulares","La luz reflejada por los cometas","La luz fósil más antigua del universo, emitida poco después del Big Bang"],"correct":3,"topic":"Astronomía moderna","explanation":"Llena todo el universo de manera casi uniforme y es una de las mayores pruebas del modelo del Big Bang."},{"id":"qbe961c5b94a836b8","question":"¿Qué fenómeno natural produce las auroras boreales y australes cerca de los polos magnéticos de la Tierra?","options":["Partículas cargadas del viento solar chocando con la atmósfera superior","El reflejo de los glaciares en las nubes","Relámpagos submarinos en el Ártico","La combustión de meteoritos gigantes"],"correct":0,"topic":"Física cotidiana","explanation":"El campo magnético terrestre guía las partículas solares hacia los polos, excitando átomos de oxígeno y nitrógeno."},{"id":"qbfe6c2764f4d8676","question":"¿Por qué el cielo despejado se ve de color azul durante el día?","options":["El océano refleja su color en las nubes","La atmósfera dispersa más la luz azul del Sol","El oxígeno es un gas líquido azul","El espacio exterior emite luz azul"],"correct":1,"topic":"Física cotidiana","explanation":"La dispersión de Rayleigh hace que las moléculas del aire dispersen con mayor eficiencia las longitudes de onda cortas (azul)."},{"id":"q6cf2e3771cd6165b","question":"¿Por qué un astronauta flota dentro de la Estación Espacial Internacional (EEI)?","options":["Porque a 400 km de altura la gravedad terrestre es exactamente cero","Porque el interior de la estación tiene imanes antigravedad","Porque tanto la estación como el astronauta están en caída libre continua alrededor de la Tierra","Porque el vacío espacial empuja hacia arriba"],"correct":2,"topic":"Física cotidiana","explanation":"A esa altitud la gravedad sigue siendo ~90% de la superficial, pero la órbita es una caída libre permanente."},{"id":"qc785553dcc20a491","question":"¿Qué física proporcionó la explicación teórica de la fisión nuclear junto a Otto Frisch?","options":["Irène Joliot-Curie","Lise Meitner","Mileva Marić","Hedy Lamarr"],"correct":1,"topic":"Historia de la física","explanation":"Lise Meitner calculó la enorme energía liberada al dividirse un núcleo de uranio."},{"id":"q1b2ddcc9176d1b40","question":"¿Qué observatorio ubicado en Cerro Pachón (Región de Coquimbo, Chile) realizará un mapa cinematográfico del cielo durante 10 años?","options":["Telescopio Fermi","Telescopio Hubble","Observatorio Vera C. Rubin","Observatorio de Arecibo"],"correct":2,"topic":"Astronomía en Chile","explanation":"El Observatorio Vera C. Rubin cuenta con la cámara digital más grande construida para astronomía."},{"id":"q83542b6c03b8385e","question":"¿Qué científico descubrió el núcleo atómico al bombardear una lámina de oro con partículas alfa?","options":["Amadeo Avogadro","Ludwig Boltzmann","John Dalton","Ernest Rutherford"],"correct":3,"topic":"Descubrimientos","explanation":"Rutherford observó que algunas partículas rebotaban, concluyendo que el átomo tiene un núcleo pequeño y denso."},{"id":"q7df04a715002e748","question":"¿Qué telescopio gigante actualmente en construcción en Cerro Armazones (Chile) tendrá un espejo principal de 39 metros?","options":["Telescopio Kepler","Radiotelescopio FAST","ELT (Extremely Large Telescope)","Telescopio Espacial Spitzer"],"correct":2,"topic":"Astronomía en Chile","explanation":"El ELT del Observatorio Europeo Austral (ESO) será el mayor telescopio óptico e infrarrojo del mundo."},{"id":"q0aa07af6c5f4deed","question":"¿Qué partícula fundamental fue descubierta en el Gran Colisionador de Hadrones (LHC) del CERN en 2012?","options":["El gravitón","El monopolo magnético","El bosón de Higgs","El taquión"],"correct":2,"topic":"Ciencia actual","explanation":"El bosón de Higgs confirma el mecanismo mediante el cual las partículas elementales adquieren masa."},{"id":"q14fc098ce3cb4e9c","question":"¿Qué matemática formuló el teorema que conecta cada simetría de la naturaleza con una ley de conservación?","options":["Sophie Germain","Hipatia de Alejandría","Emmy Noether","Mary Somerville"],"correct":2,"topic":"Historia de la física","explanation":"El teorema de Noether explica, por ejemplo, que la conservación de la energía surge de la simetría en el tiempo."},{"id":"q7f033c4ebe6ec6ea","question":"¿Qué físico propuso en 1927 la idea del 'átomo primigenio', precursora de la teoría del Big Bang?","options":["Fred Hoyle","Georges Lemaître","Tycho Brahe","Edmond Halley"],"correct":1,"topic":"Historia de la física","explanation":"El físico y astrónomo belga Georges Lemaître dedujo que el universo se expande a partir de un estado inicial denso."},{"id":"q0c6ae2cbfe3453a1","question":"¿Cuál es la partícula portadora (cuanto) de la interacción electromagnética?","options":["El gluón","El fotón","El bosón W","El neutrino"],"correct":1,"topic":"Física cuántica","explanation":"Toda radiación electromagnética, desde ondas de radio hasta rayos gamma, está compuesta por fotones."},{"id":"q2555c42ba0bc255e","question":"¿Qué fenómeno óptico separa la luz blanca del Sol en los colores del arcoíris dentro de las gotas de lluvia?","options":["Fusión nuclear","Refracción y dispersión","Inducción magnética","Conducción térmica"],"correct":1,"topic":"Física cotidiana","explanation":"Cada color cambia de dirección en un ángulo ligeramente distinto al entrar y salir de la gota de agua."},{"id":"q4e7d302a25ff306e","question":"¿Cómo cambia el tono de la sirena de una ambulancia cuando se acerca rápidamente hacia ti?","options":["Se escucha más agudo","Se vuelve supersónico","Se escucha más grave","No cambia su tono"],"correct":0,"topic":"Ondas y vibraciones","explanation":"Por el efecto Doppler, las ondas sonoras se comprimen al acercarse la fuente, aumentando su frecuencia percibida."},{"id":"qd95d21a7356b7082","question":"¿Qué fenómeno detectaron por primera vez los observatorios LIGO en 2015, confirmando una predicción de Einstein de hace un siglo?","options":["Un agujero de gusano estable","La primera imagen de un exoplaneta","Materia oscura en el laboratorio","Ondas gravitacionales de la fusión de dos agujeros negros"],"correct":3,"topic":"Ciencia actual","explanation":"LIGO midió perturbaciones minúsculas en el espacio-tiempo causadas por el choque de dos agujeros negros."},{"id":"qed4bc539fc23b1ce","question":"¿Cómo se llamó el pequeño helicóptero de la NASA que realizó el primer vuelo propulsado en otro planeta (Marte)?","options":["Ingenuity","Cassini","Voyager","Curiosity"],"correct":0,"topic":"Ciencia actual","explanation":"Ingenuity acompañó al rover Perseverance y completó 72 vuelos en la tenue atmósfera marciana."},{"id":"qc372bdbb34da2010","question":"¿Por qué durante una tormenta vemos primero el relámpago y segundos después oímos el trueno?","options":["La luz viaja muchísimo más rápido que el sonido","El sonido viaja en línea curva","Las nubes frenan la luz","El trueno se produce después del relámpago"],"correct":0,"topic":"Física cotidiana","explanation":"La luz viaja a ~300.000 km/s mientras que el sonido en el aire avanza a unos 340 m/s."},{"id":"q7ea603de4c240918","question":"¿Cuál fue el objetivo principal de la misión DART de la NASA en 2022?","options":["Buscar agua líquida bajo el hielo de Europa","Traer muestras de rocas de Venus","Desviar la órbita de un asteroide como prueba de defensa planetaria","Instalar un telescopio en la Luna"],"correct":2,"topic":"Ciencia actual","explanation":"DART impactó contra el asteroide Dimorphos y acortó su período orbital, validando el desvío cinético."},{"id":"qd94345ebd0d54d31","question":"¿Qué diferencia principal existe entre la fusión nuclear y la fisión nuclear?","options":["No existe diferencia física entre ambas","La fusión enfría el entorno y la fisión lo congela","La fusión solo ocurre en imanes y la fisión en baterías","La fusión une núcleos ligeros y la fisión divide núcleos pesados"],"correct":3,"topic":"Física cotidiana","explanation":"El Sol obtiene su energía mediante fusión nuclear de hidrógeno en helio, mientras las centrales actuales usan fisión."},{"id":"q15d6cb41ad52dd12","question":"¿Qué astrónoma descubrió la relación entre el período y la luminosidad de las estrellas Cefeidas para medir distancias cósmicas?","options":["Henrietta Swan Leavitt","Annie Jump Cannon","Maria Mitchell","Caroline Herschel"],"correct":0,"topic":"Descubrimientos","explanation":"Su descubrimiento permitió medir distancias a otras galaxias y demostrar la expansión del universo."},{"id":"q5c60e1f65f829732","question":"¿Qué astrónomo observó por primera vez con un telescopio las cuatro lunas más grandes de Júpiter en 1610?","options":["Galileo Galilei","Christiaan Huygens","Giordano Bruno","Nicolás Copérnico"],"correct":0,"topic":"Historia de la física","explanation":"Galileo descubrió Ío, Europa, Ganímedes y Calisto, demostrando que no todo giraba alrededor de la Tierra."},{"id":"q90c9b00ebd3824d6","question":"¿Qué físico introdujo en 1900 la idea de que la energía se emite en paquetes discretos llamados 'cuantos'?","options":["Edwin Hubble","Enrico Fermi","Max Planck","Erwin Schrödinger"],"correct":2,"topic":"Física cuántica","explanation":"Max Planck introdujo la constante h para explicar la radiación del cuerpo negro, iniciando la física cuántica."},{"id":"q8399c28d9ab26128","question":"¿Qué representan las líneas oscuras (nodales) en los patrones de una membrana vibrante?","options":["Puntos donde el desplazamiento es nulo","Zonas de velocidad infinita","Puntos de máxima temperatura","Regiones de frecuencia infinita"],"correct":0,"topic":"Ondas y vibraciones","explanation":"Una línea nodal permanece en reposo (desplazamiento cero) mientras el resto de la membrana oscila."},{"id":"qd27ff693ce8f0cf9","question":"¿Qué tipo de radiación astronómica observa el observatorio ALMA en el llano de Chajnantor, San Pedro de Atacama?","options":["Ondas milimétricas y submilimétricas","Ondas sísmicas","Rayos gamma de alta energía","Neutrinos subterráneos"],"correct":0,"topic":"Astronomía en Chile","explanation":"ALMA utiliza 66 antenas de alta precisión para estudiar regiones frías donde nacen estrellas y planetas."},{"id":"q84bf162b4eb4d93a","question":"¿Qué físico recibió el primer Premio Nobel de Física en 1901 por descubrir los rayos X?","options":["J.J. Thomson","Henri Becquerel","Wilhelm Röntgen","Guglielmo Marconi"],"correct":2,"topic":"Descubrimientos","explanation":"Röntgen descubrió una radiación penetrante capaz de revelar los huesos de la mano en una placa fotográfica."},{"id":"qa6c546b130d65646","question":"¿Qué fenómeno permite que la luz viaje kilómetros dentro de una fibra óptica sin escapar por los bordes?","options":["Reflexión interna total","Efecto Compton","Polarización magnética","Difracción de rayos X"],"correct":0,"topic":"Física cotidiana","explanation":"Al incidir con un ángulo mayor al crítico, la luz rebota íntegramente dentro del núcleo de la fibra."},{"id":"qb384926f41fb533b","question":"¿Qué astrofísico calculó la masa máxima que puede tener una estrella enana blanca antes de colapsar?","options":["Arthur Eddington","Fritz Zwicky","Subrahmanyan Chandrasekhar","George Gamow"],"correct":2,"topic":"Descubrimientos","explanation":"El límite de Chandrasekhar (~1,4 masas solares) es fundamental para entender las supernovas tipo Ia."},{"id":"qc1d237947622cd02","question":"¿Qué es el 'entrelazamiento cuántico'?","options":["Un choque entre dos asteroides en órbita","El enlace químico entre dos átomos de carbono","La fricción entre placas tectónicas","Una correlación cuántica entre partículas donde medir una determina al instante el estado de la otra"],"correct":3,"topic":"Física cuántica","explanation":"Einstein lo llamó 'acción fantasmal a distancia' y hoy es un recurso central en computación cuántica."},{"id":"qe01bb73dc3a40d40","question":"¿Quién es la única persona en la historia que ha ganado dos Premios Nobel en dos ciencias distintas (Física y Química)?","options":["Linus Pauling","Albert Einstein","Marie Curie","Niels Bohr"],"correct":2,"topic":"Historia de la física","explanation":"Marie Curie recibió el Nobel de Física en 1903 por la radiactividad y el de Química en 1911 por el radio y el polonio."},{"id":"q0078f284244ee228","question":"¿En qué rango del espectro electromagnético observa principalmente el Telescopio Espacial James Webb (JWST)?","options":["Rayos gamma","Rayos cósmicos","Infrarrojo","Ondas de radio largas"],"correct":2,"topic":"Ciencia actual","explanation":"Observar en el infrarrojo permite al James Webb ver galaxias muy lejanas y atravesar nubes de polvo cósmico."},{"id":"qf357fbd98c9e6588","question":"¿Qué ley explica que un cohete avance en el vacío espacial al expulsar gases hacia atrás?","options":["Ley de Ohm","Tercera ley de Newton (acción y reacción)","Principio de Pascal","Ley de Coulomb"],"correct":1,"topic":"Física cotidiana","explanation":"Al impulsar masa de gases en un sentido, el cohete recibe una fuerza de igual magnitud en sentido opuesto."},{"id":"qe332a245daf48642","question":"¿Qué fenómeno explica por qué una cuchara parcialmente sumergida en un vaso con agua parece quebrada?","options":["La magnetización del metal","La refracción de la luz al cambiar de medio","La difracción de electrones","La evaporación rápida del agua"],"correct":1,"topic":"Física cotidiana","explanation":"La luz cambia de velocidad y dirección al pasar del agua al aire, alterando la imagen que percibimos."},{"id":"q2125e4cd331bd2de","question":"¿Qué partícula subatómica descubrió J.J. Thomson en 1897 usando tubos de rayos catódicos?","options":["El quark cima","El electrón","El neutrón","El bosón de Higgs"],"correct":1,"topic":"Descubrimientos","explanation":"Thomson identificó la primera partícula subatómica con carga negativa, mucho más ligera que el átomo."},{"id":"q25252c65471fa9f0","question":"¿Qué área conectaron John Hopfield y Geoffrey Hinton, ganadores del Premio Nobel de Física 2024?","options":["La acústica con la metalurgia","La óptica con la tectónica de placas","La física estadística con el aprendizaje automático y redes neuronales","La relatividad con la biología marina"],"correct":2,"topic":"Ciencia actual","explanation":"Usaron principios de física estadística y sistemas de espines para diseñar redes neuronales artificiales."},{"id":"q92241f8869d0da9d","question":"¿Qué científico descubrió la inducción electromagnética, principio detrás de los generadores eléctricos?","options":["Christian Doppler","Michael Faraday","Johannes Kepler","Evangelista Torricelli"],"correct":1,"topic":"Historia de la física","explanation":"Faraday demostró que un campo magnético variable induce una corriente eléctrica en un circuito."},{"id":"qe11ff38d45d5df1b","question":"¿Qué unidad mide la distancia que recorre la luz en un año terrestre?","options":["Segundo de arco","Unidad astronómica","Pársec cúbico","Año luz"],"correct":3,"topic":"Astronomía moderna","explanation":"Un año luz es una unidad de distancia (no de tiempo) equivalente a unos 9,46 billones de kilómetros."},{"id":"q85e298a2d6289006","question":"¿Qué es un 'exoplaneta'?","options":["Una luna helada de Saturno","Un planeta enano dentro del cinturón de Kuiper","Un planeta que orbita una estrella distinta al Sol","Un asteroide metálico cercano a la Tierra"],"correct":2,"topic":"Astronomía moderna","explanation":"Ya se han confirmado miles de exoplanetas usando métodos como el tránsito y la velocidad radial."},{"id":"q59d767370aedb29c","question":"¿Qué físico unificó la electricidad, el magnetismo y la luz en un conjunto de cuatro ecuaciones?","options":["James Clerk Maxwell","Galileo Galilei","Blaise Pascal","Lord Kelvin"],"correct":0,"topic":"Historia de la física","explanation":"Las ecuaciones de Maxwell demostraron que la luz es una onda electromagnética."}];</script>
+<script>
+/* QUANTA Challenge — perfil local o servidor propio, sin proveedores OAuth. */
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const END = new Date('2026-12-06T02:59:59Z').getTime(); // 05-dic-2026 23:59:59 Chile.
+const DBKEY = 'quanta_profiles_v3';
+const LOCAL_QUESTION_BANK = window.QUANTA_LOCAL_BANK || [];
+const ROUND_SIZE = 10, MAX_ATTEMPTS = 3, SECONDS = 15;
+let online = false, mailEnabled = false, user = null, localKey = null;
+let current = null, answering = false, tick = null, feedbackTimeout = null, modeReady = false;
+const state = { db: null, tab: 'sim', authTab: 'login' };
+const enc = new TextEncoder();
+const today = () => {
+  const parts = new Intl.DateTimeFormat('en-GB', {timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date());
+  const p = Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+};
+const setText = (id, value) => { const node=$(id); if(node) node.textContent=String(value); };
+const show = (id, yes) => $(id).classList.toggle('hidden', !yes);
+function status(msg, danger=false) { setText('toast',msg); $('toast').className = 'text-xs min-h-5 mt-2 '+(danger?'text-orange-400':'text-cyan-300'); }
+function authError(msg, ok=false) { setText('authError',msg); $('authError').className='text-xs min-h-5 '+(ok?'text-cyan-400':'text-orange-400'); }
+function rand(size) { const out = new Uint8Array(size); crypto.getRandomValues(out); return Array.from(out, x=>x.toString(16).padStart(2,'0')).join(''); }
+function randomInt(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
+function shuffle(a) { for(let i=a.length-1;i>0;i--){let j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]];}return a; }
+async function derive(secret,salt) {
+  const key=await crypto.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveBits']);
+  const hash=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:160000,salt:enc.encode(salt)},key,256);
+  return Array.from(new Uint8Array(hash), x=>x.toString(16).padStart(2,'0')).join('');
+}
+function loadDb(){try{const val=JSON.parse(localStorage.getItem(DBKEY)); if(val&&val.version===3&&val.users)return val;}catch{}return {version:3,users:{},session:null};}
+function saveDb(){try{localStorage.setItem(DBKEY,JSON.stringify(state.db));return true;}catch(e){status('El navegador impide guardar datos. Revisa permisos o almacenamiento.',true);return false;}}
+function keyName(name){return String(name||'').trim().toLocaleLowerCase('es');}
+function goodUsername(n){return /^[\p{L}\p{N}_. -]{3,24}$/u.test(n.trim());}
+function goodPin(pin){return /^\d{4}$/.test(pin);}
+function goodMail(mail){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)&&mail.length<=254;}
+function localProfile(){return (localKey&&state.db.users[localKey])||null;}
+function localStatus(){
+  const p=localProfile();if(!p)return {profile:null,active:null};
+  if(!p.daily||p.daily.date!==today())p.daily={date:today(),used:0};
+  return {profile:{name:p.name,total:p.total||0,best:p.best||0,seen:(p.seen||[]).length,attempts:p.daily.used,rounds:p.rounds||0,remaining:Math.max(0,1000-(p.seen||[]).length)},active:p.active||null};
+}
+function listRanking(){
+  const players=Object.values(state.db.users).map(p=>({name:p.name,total:p.total||0,best:p.best||0}));
+  return players.sort((a,b)=>b.total-a.total||b.best-a.best).slice(0,10);
+}
+async function api(path,method='GET',body){
+  const res=await fetch('/api'+path,{method,credentials:'same-origin',headers: body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  let payload={};try{payload=await res.json();}catch{}
+  if(!res.ok)throw Error(payload.error||`Error HTTP ${res.status}`);
+  return payload;
+}
+function chooseTen(bank,seen){
+  const left=bank.filter(q=>!seen.has(q.id));
+  const groups = new Map();
+  shuffle(left);
+  for(const q of left) {if(!groups.has(q.topic))groups.set(q.topic,[]);groups.get(q.topic).push(q);}
+  const topics=shuffle(Array.from(groups.keys()));let result=[];
+  while(result.length<ROUND_SIZE && topics.length){
+    for(const topic of [...topics]){
+      if(result.length===ROUND_SIZE)break;
+      const arr=groups.get(topic);if(arr&&arr.length)result.push(arr.pop());
+      if(!arr||!arr.length)topics.splice(topics.indexOf(topic),1);
+    }
+  }
+  return result;
+}
+function localPublicQuestion(){
+  const p=localProfile();if(!p||!p.active)return null;
+  const q=LOCAL_QUESTION_BANK.find(x=>x.id===p.active.ids[p.active.index]);
+  return q?{id:q.id,question:q.question,options:q.options,topic:q.topic}:null;
+}
+function localAdvanceExpired(){
+  const p=localProfile();if(!p?.active)return;
+  const r=p.active;
+  if(Date.now()-r.started>120000){localFinish();return;}
+  // La pregunta vencida sigue en pantalla; el tiempo límite se aplica al responder.
+}
+function localFinish(){
+  const p=localProfile(),r=p?.active;if(!r)return;
+  p.total=(p.total||0)+r.score;p.best=Math.max(p.best||0,r.score);p.rounds=(p.rounds||0)+1;
+  p.lastResult={score:r.score,correct:r.correct,questions:r.ids.length};p.active=null;saveDb();
+}
+async function register(data){
+  const name=data.name.trim(), mail=data.email.trim().toLowerCase();
+  if(!goodUsername(name))throw Error('El nombre debe tener entre 3 y 24 caracteres (letras, números, espacios, guion o punto).');
+  if(!goodPin(data.pin))throw Error('La clave debe contener exactamente 4 números.');
+  if(!goodMail(mail))throw Error('Introduce un correo electrónico válido.');
+  if(online)return api('/register','POST',{name,email:mail,pin:data.pin});
+  const key=keyName(name);
+  if(state.db.users[key])throw Error('Ese nombre ya existe en este navegador.');
+  const salt=rand(12),recovery=rand(12).toUpperCase();
+  state.db.users[key]={name,email:mail,salt,pinHash:await derive(data.pin,salt),recoveryHash:await derive(recovery,salt),total:0,best:0,seen:[],daily:{date:today(),used:0},rounds:0,active:null};
+  state.db.session=key;localKey=key;saveDb();
+  return {recovery,profile:localStatus().profile};
+}
+async function login(data){
+  if(online)return api('/login','POST',{name:data.name,pin:data.pin});
+  const key=keyName(data.name),p=state.db.users[key];
+  if(!p)throw Error('Nombre o clave incorrectos.');
+  if(p.blockUntil&&Date.now()<p.blockUntil)throw Error('Demasiados intentos. Intenta nuevamente más tarde.');
+  const hash=await derive(data.pin,p.salt);
+  if(hash!==p.pinHash){p.fails=(p.fails||0)+1;if(p.fails>=5){p.blockUntil=Date.now()+15*60000;p.fails=0;}saveDb();throw Error('Nombre o clave incorrectos.');}
+  p.fails=0;p.blockUntil=0;state.db.session=key;localKey=key;saveDb();return {profile:localStatus().profile};
+}
+async function logout(){
+  if(online){await api('/logout','POST',{});}else{state.db.session=null;saveDb();localKey=null;}
+  user=null;current=null;setAccountUI();await refreshStatus();
+}
+function openAuth(tab='login'){
+  state.authTab=tab;for(const b of document.querySelectorAll('[data-auth-tab]')){
+    b.className='px-3 py-2 rounded-lg text-xs font-mono '+(b.dataset.authTab===tab?'bg-purple-600 text-white':'bg-slate-800 text-slate-300');
+  }
+  ['login','register','recover'].forEach(t=>show('form-'+t,t===tab));
+  if(!online){setText('recoveryHint','Modo local: el correo se guarda como referencia, pero no se pueden enviar mensajes. Para recuperar la clave necesitas el código de respaldo que se muestra al crear la cuenta.');}
+  else if(!mailEnabled)setText('recoveryHint','El servidor todavía no tiene el envío SMTP habilitado. Contacta al administrador para configurar la recuperación por correo.');
+  else setText('recoveryHint','Te enviaremos un código temporal al correo asociado a tu cuenta. No se utiliza Google ni otra cuenta externa para iniciar sesión.');
+  authError('');show('authModal',true);
+}
+function closeAuth(){show('authModal',false);}
+function setAccountUI(){
+  const signed=!!user;
+  setText('accountButton',signed?`👤 ${user.name}`:'Crear cuenta / Iniciar sesión');
+  show('logoutButton',signed);
+  show('btnBackup',signed&&!online);
+  show('quizGate',!signed);
+  show('quizLogged',signed);
+  setText('modeBadge',online?'Cuenta privada · servidor':'Cuenta local · este navegador');
+  setText('dataPrivacy',online?'Los puntajes se almacenan en el servidor QUANTA; el correo no aparece en el ranking.':'Los puntajes se conservan únicamente en este navegador. Exporta un respaldo para no perderlos.');
+}
+function formatNum(x){return Number(x||0).toLocaleString('es-CL');}
+function updateProfile(p){
+  user=p;
+  if(p){
+    setText('playerName',p.name);
+    setText('totalScore',formatNum(p.total));setText('bestScore',formatNum(p.best));
+    setText('attemptCount',`${p.attempts}/${MAX_ATTEMPTS}`);
+    setText('seenCount',`${p.seen}/1.000`);
+    $('seenBar').style.width=`${Math.min(100,100*(p.seen||0)/1000)}%`;
+    setText('remainingCount',p.remaining??(1000-(p.seen||0)));
+  }
+  setAccountUI();
+}
+function renderRanking(players){
+  const area=$('rankingList');area.replaceChildren();
+  if(!players||!players.length){const p=document.createElement('p');p.className='text-slate-500 text-xs py-4';p.textContent='Todavía no hay participantes con cuenta.';area.append(p);return;}
+  players.forEach((u,i)=>{
+    const row=document.createElement('div');row.className='flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/60 border border-slate-800';
+    const left=document.createElement('span');left.className='text-slate-200 truncate text-xs';
+    left.textContent=`${i+1}. ${u.name}`;
+    const right=document.createElement('strong');right.className='text-cyan-300 font-mono text-xs whitespace-nowrap';right.textContent=`${formatNum(u.total)} pts`;
+    row.append(left,right);area.append(row);
+  });
+}
+async function refreshRanking(){
+  try{renderRanking(online?(await api('/ranking')).ranking:listRanking());}
+  catch(e){status('No se pudo cargar el ranking: '+e.message,true);}
+}
+function displayGate(text){
+  show('questionPanel',false);show('roundResult',false);show('startPanel',true);
+  setText('startNote',text);
+  $('startButton').disabled=Date.now()>END||!user||(user.attempts>=MAX_ATTEMPTS)||(user.remaining<ROUND_SIZE);
+  $('startButton').textContent=user?.remaining<ROUND_SIZE?'Banco agotado':user?.attempts>=MAX_ATTEMPTS?'Intentos diarios agotados':'Comenzar ronda de 10 preguntas';
+}
+async function refreshStatus(){
+  if(!user){displayGate('Inicia sesión o crea una cuenta para acumular puntaje.');await refreshRanking();return;}
+  try{
+    if(online){
+      const res=await api('/tournament/status');updateProfile(res.profile);current=res.active||null;
+    }else{localAdvanceExpired();const st=localStatus();updateProfile(st.profile);current=st.active?{index:st.active.index,score:st.active.score,question:localPublicQuestion(),deadline:st.active.started+SECONDS*1000,number:st.active.ids.length}:null;saveDb();}
+    if(current){renderQuestion(current);}else{
+      const label=user.attempts>=MAX_ATTEMPTS?'Ya utilizaste los tres intentos de hoy. Vuelve mañana.':
+        user.remaining<ROUND_SIZE?'Ya completaste las 1.000 preguntas de esta edición. No se repetirán.':
+        'Cada ronda contiene 10 preguntas inéditas para tu cuenta, con 15 segundos por respuesta.';
+      displayGate(label);
+    }
+    await refreshRanking();
+  }catch(e){status(e.message,true);}
+}
+async function startRound(){
+  if(!user||Date.now()>END)return;
+  try{
+    $('startButton').disabled=true;
+    if(online){const res=await api('/tournament/start','POST',{});updateProfile(res.profile);current=res.active;}
+    else{
+      const p=localProfile();if(p.daily.date!==today())p.daily={date:today(),used:0};
+      if(p.active)throw Error('Ya hay una ronda en curso.');
+      if(p.daily.used>=MAX_ATTEMPTS)throw Error('Has agotado tus tres intentos de hoy.');
+      const chosen=chooseTen(LOCAL_QUESTION_BANK,new Set(p.seen));
+      if(chosen.length<ROUND_SIZE)throw Error('No quedan 10 preguntas nuevas. Banco completado.');
+      p.seen.push(...chosen.map(x=>x.id));p.daily.used+=1;
+      p.active={ids:chosen.map(x=>x.id),index:0,score:0,correct:0,started:Date.now()};
+      saveDb();updateProfile(localStatus().profile);
+      current={index:0,score:0,question:localPublicQuestion(),deadline:p.active.started+SECONDS*1000,number:ROUND_SIZE};
+    }
+    renderQuestion(current);
+  }catch(e){status(e.message,true);if(user)displayGate(e.message);}
+}
+function renderQuestion(round){
+  if(!round?.question){displayGate('No hay ninguna pregunta activa.');return;}
+  clearTimeout(feedbackTimeout);clearInterval(tick);answering=false;
+  show('startPanel',false);show('roundResult',false);show('questionPanel',true);show('feedbackBox',false);
+  setText('qCount',`${round.index+1}/${round.number||ROUND_SIZE}`);
+  setText('currentScore',formatNum(round.score));setText('qTopic',round.question.topic);
+  setText('questionText',round.question.question);
+  const area=$('optionsContainer');area.replaceChildren();
+  round.question.options.forEach((opt,i)=>{
+    const btn=document.createElement('button');btn.type='button';btn.textContent=`${'ABCD'[i]}.  ${opt}`;
+    btn.className='option-btn w-full text-left p-3.5 rounded-xl bg-slate-900/75 border border-slate-700 hover:border-cyan-400 text-sm text-slate-200 transition focus:outline-none focus:ring-2 focus:ring-cyan-500';
+    btn.onclick=()=>answer(i);
+    area.append(btn);
+  });
+  function count(){const ms=Math.max(0,round.deadline-Date.now());setText('timerBadge',`${(ms/1000).toFixed(1)} s`);$('timerBadge').classList.toggle('text-orange-400',ms<=5000);if(ms<=0){clearInterval(tick);if(!answering)answer(-1);}}
+  count();tick=setInterval(count,100);
+}
+async function answer(choice){
+  if(answering||!current)return;
+  answering=true;clearInterval(tick);
+  const buttons=[...document.querySelectorAll('.option-btn')];buttons.forEach(b=>b.disabled=true);
+  try{
+    let response;
+    if(online){response=await api('/tournament/answer','POST',{id:current.question.id,choice});updateProfile(response.profile);}
+    else{
+      const p=localProfile(),r=p?.active;
+      if(!r)throw Error('La ronda ya no está activa.');
+      const q=LOCAL_QUESTION_BANK.find(q=>q.id===r.ids[r.index]);
+      const secondsLeft=Math.max(0,Math.ceil((r.started+SECONDS*1000-Date.now())/1000));
+      const valid=choice===q.correct&&secondsLeft>0;
+      if(valid){r.score+=100+10*secondsLeft;r.correct+=1;}
+      const fb={correct:valid,correctIndex:q.correct,explanation:q.explanation,earned:valid?100+10*secondsLeft:0};
+      r.index+=1;
+      if(r.index>=r.ids.length){const final={score:r.score,correct:r.correct,questions:r.ids.length};localFinish();response={feedback:fb,finished:true,final,profile:localStatus().profile};}
+      else{r.started=Date.now();saveDb();response={feedback:fb,finished:false,active:{index:r.index,score:r.score,number:r.ids.length,question:localPublicQuestion(),deadline:r.started+SECONDS*1000},profile:localStatus().profile};}
+      updateProfile(response.profile);
+    }
+    const fb=response.feedback;
+    if(choice>=0 && buttons[choice])buttons[choice].classList.add(fb.correct?'!border-emerald-400':'!border-red-400');
+    if(buttons[fb.correctIndex])buttons[fb.correctIndex].classList.add('!border-emerald-400','!bg-emerald-500/15');
+    show('feedbackBox',true);setText('feedbackLabel',fb.correct?`Correcto · +${fb.earned} puntos`:(choice===-1?'Tiempo agotado':'Respuesta incorrecta'));
+    setText('feedbackReason',fb.explanation);
+    feedbackTimeout=setTimeout(async()=>{
+      if(response.finished){showResult(response.final);await refreshRanking();}
+      else{current=response.active;renderQuestion(current);}
+    },2200);
+  }catch(e){answering=false;status(e.message,true);await refreshStatus();}
+}
+function showResult(final){
+  current=null;show('questionPanel',false);show('startPanel',false);show('roundResult',true);
+  setText('resultScore',`${formatNum(final.score)} puntos`);
+  setText('resultDetails',`${final.correct} respuestas correctas de ${final.questions}. Tu puntaje se ha incorporado al total acumulado.`);
+  setText('resultTotal',formatNum(user?.total));
+  $('nextRoundButton').disabled=user?.attempts>=MAX_ATTEMPTS||user?.remaining<ROUND_SIZE||Date.now()>END;
+  $('nextRoundButton').textContent=user?.attempts>=MAX_ATTEMPTS?'Vuelve mañana':'Nueva ronda';
+}
+function startCountdown(){
+  const paint=()=>{
+    const diff=END-Date.now();
+    if(diff<=0){setText('countdown','Torneo finalizado');if($('startButton'))$('startButton').disabled=true;return;}
+    const d=Math.floor(diff/86400000),h=Math.floor(diff/3600000)%24,m=Math.floor(diff/60000)%60,s=Math.floor(diff/1000)%60;
+    setText('countdown',`${d}d ${h}h ${m}m ${s}s`);
+  };
+  paint();setInterval(paint,1000);
+}
+function switchTab(target){
+  state.tab=target;show('simSection',target==='sim');show('educationalSection',target==='sim');show('quizSection',target==='quiz');
+  for(const [id,tab] of [['tabSimBtn','sim'],['tabQuizBtn','quiz']]){
+    $(id).className='px-3 py-2 rounded-lg font-mono text-xs font-semibold transition '+(target===tab?'bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white':'text-slate-400 hover:text-white');
+  }
+  if(target==='sim')window.dispatchEvent(new Event('resize'));
+  else refreshStatus();
+}
+function downloadBackup(){
+  const p=localProfile();if(!p)return;
+  const blob=new Blob([JSON.stringify({format:'quanta-backup-v3',user:p},null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`QUANTA_respaldo_${keyName(p.name).replaceAll(' ','_')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+async function importBackup(file){
+  try{
+    const parsed=JSON.parse(await file.text());
+    if(parsed.format!=='quanta-backup-v3'||!parsed.user?.name||!parsed.user?.pinHash||!Array.isArray(parsed.user.seen)||parsed.user.seen.length>1000||!parsed.user.salt)throw Error('Archivo de respaldo no válido.');
+    const key=keyName(parsed.user.name);
+    if(state.db.users[key]&&!confirm(`Ya existe ${parsed.user.name}. ¿Reemplazar la información local de esta cuenta con el respaldo?`))return;
+    const allowed=new Set(LOCAL_QUESTION_BANK.map(q=>q.id));parsed.user.seen=[...new Set(parsed.user.seen.filter(x=>allowed.has(x)))];
+    // Rondas antiguas podrían referir IDs fuera del banco actual; se descartan.
+    parsed.user.active=null;state.db.users[key]=parsed.user;state.db.session=null;saveDb();
+    status('Respaldo importado. Ahora inicia sesión con tu nombre y PIN.');openAuth('login');
+  }catch(e){status(e.message,true);}
+}
+async function boot(){
+  state.db=loadDb();
+  try{const ctrl=new AbortController();const timeout=setTimeout(()=>ctrl.abort(),1100);
+    const res=await fetch('/api/health',{signal:ctrl.signal,cache:'no-store'});clearTimeout(timeout);
+    if(res.ok){const h=await res.json();online=h.mode==='server';mailEnabled=!!h.mailEnabled;}
+  }catch{}
+  if(!online && LOCAL_QUESTION_BANK.length!==1000){
+    setText('systemNotice','Esta versión está preparada para conectarse al servidor QUANTA. Para abrir sin servidor utiliza QUANTA_Standalone.html.');show('systemNotice',true);
+  }
+  if(online){
+    try{const response=await api('/me');if(response.profile)user=response.profile;}catch{}
+  }else{
+    localKey=state.db.session;
+    if(localKey&&!localProfile()){localKey=null;state.db.session=null;saveDb();}
+    if(localKey){localAdvanceExpired();user=localStatus().profile;}
+  }
+  setAccountUI();if(user)updateProfile(user);
+  await refreshStatus();startCountdown();
+  $('tabSimBtn').onclick=()=>switchTab('sim');$('tabQuizBtn').onclick=()=>switchTab('quiz');
+  $('accountButton').onclick=()=>openAuth(user?'login':'login');
+  $('logoutButton').onclick=async()=>{try{await logout();}catch(e){status(e.message,true);}};
+  $('btnOpenAuth').onclick=()=>openAuth('register');
+  $('closeAuth').onclick=closeAuth;
+  $('authModal').addEventListener('click',e=>{if(e.target===$('authModal'))closeAuth();});
+  document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>openAuth(b.dataset.authTab));
+  $('startButton').onclick=startRound;$('nextRoundButton').onclick=async()=>{await refreshStatus();if(user?.attempts<MAX_ATTEMPTS&&user?.remaining>=ROUND_SIZE)startRound();};
+  $('resultCloseButton').onclick=refreshStatus;
+  $('btnBackup').onclick=downloadBackup;$('backupImport').onchange=e=>{if(e.target.files?.[0])importBackup(e.target.files[0]);e.target.value='';};
+  $('form-login').onsubmit=async e=>{
+    e.preventDefault();authError('Validando...');try{const res=await login({name:$('loginName').value,pin:$('loginPin').value});
+      if(online){updateProfile(res.profile);}else{updateProfile(localStatus().profile);}
+      $('loginPin').value='';closeAuth();await refreshStatus();
+    }catch(err){authError(err.message);}
+  };
+  $('form-register').onsubmit=async e=>{
+    e.preventDefault();authError('Creando cuenta...');
+    try{const res=await register({name:$('registerName').value,pin:$('registerPin').value,email:$('registerEmail').value});
+      updateProfile(res.profile);$('registerPin').value='';
+      if(!online && res.recovery){$('recoveryCode').textContent=res.recovery;show('offlineRecoveryCode',true);authError('Cuenta local creada. Guarda este código de respaldo antes de cerrar.',true);}
+      else{closeAuth();await refreshStatus();}
+    }catch(err){authError(err.message);}
+  };
+  $('btnRecoveryRequest').onclick=async()=>{
+    authError('');if(!online){authError('Modo local: utiliza el código de respaldo para restablecer tu PIN.');return;}
+    try{const res=await api('/recovery/request','POST',{name:$('recoverName').value,email:$('recoverEmail').value});authError(res.message||'Si los datos coinciden, recibirás un código.',true);}catch(e){authError(e.message);}
+  };
+  $('form-recover').onsubmit=async e=>{
+    e.preventDefault();try{
+      const name=$('recoverName').value,pin=$('recoverNewPin').value,code=$('recoverCode').value.trim();
+      if(!goodPin(pin))throw Error('El nuevo PIN debe tener cuatro dígitos.');
+      if(online){await api('/recovery/confirm','POST',{name,code,newPin:pin});}
+      else{
+        const p=state.db.users[keyName(name)];if(!p)throw Error('Cuenta o código incorrectos.');
+        if((await derive(code.toUpperCase(),p.salt))!==p.recoveryHash)throw Error('Cuenta o código incorrectos.');
+        p.pinHash=await derive(pin,p.salt);p.fails=0;p.blockUntil=0;saveDb();
+      }
+      authError('Clave actualizada. Inicia sesión con tu nuevo PIN.',true);$('recoverNewPin').value='';$('recoverCode').value='';
+    }catch(err){authError(err.message);}
+  };
+  $('btnCopyRecovery').onclick=()=>navigator.clipboard?.writeText($('recoveryCode').textContent).then(()=>authError('Código copiado.',true)).catch(()=>{});
+  $('btnRecoveryDone').onclick=()=>{show('offlineRecoveryCode',false);closeAuth();refreshStatus();};
+  modeReady=true;
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
+
+</script>
+
+<script>
+(function () {
+  function syncQuantaView() {
+    const quizSection = document.getElementById('quizSection');
+    const eduSection = document.getElementById('educationalSection');
+    const tabSimBtn = document.getElementById('tabSimBtn');
+    const tabQuizBtn = document.getElementById('tabQuizBtn');
+    if (!quizSection) return;
+
+    const isQuiz = !quizSection.classList.contains('hidden');
+    if (eduSection) {
+      eduSection.classList.toggle('hidden', isQuiz);
+    }
+    if (tabSimBtn && tabQuizBtn) {
+      if (isQuiz) {
+        tabSimBtn.className = 'px-3 py-2 rounded-lg font-mono text-xs font-semibold text-slate-400 hover:text-white transition';
+        tabQuizBtn.className = 'px-3.5 py-2 rounded-lg font-mono text-xs font-bold text-white bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 shadow-[0_0_24px_rgba(168,85,247,0.55)] transition-all flex items-center gap-2';
+      } else {
+        tabSimBtn.className = 'px-3 py-2 rounded-lg font-mono text-xs font-semibold bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white transition';
+        tabQuizBtn.className = 'group relative px-3.5 py-2 rounded-lg font-mono text-xs font-bold text-white bg-gradient-to-r from-orange-500/25 via-purple-600/30 to-cyan-500/25 border border-orange-400/75 shadow-[0_0_20px_rgba(249,115,22,0.4)] hover:shadow-[0_0_26px_rgba(6,182,212,0.6)] hover:scale-[1.03] transition-all flex items-center gap-2';
+      }
+    }
+    if (window.quantaSim && typeof window.quantaSim.setBackgroundMode === 'function') {
+      window.quantaSim.setBackgroundMode(isQuiz);
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const quizSection = document.getElementById('quizSection');
+    if (quizSection) {
+      const observer = new MutationObserver(syncQuantaView);
+      observer.observe(quizSection, { attributes: true, attributeFilter: ['class'] });
+    }
+    syncQuantaView();
+  });
+})();
+</script>
+</body>
+</html>

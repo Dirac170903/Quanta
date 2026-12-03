@@ -1,0 +1,12 @@
+{
+  "name": "quanta-challenge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QUANTA: simulador de membrana 3D y torneo de 1000 preguntas sin OAuth",
+  "scripts": {
+    "start": "node server.js",
+    "test:bank": "python3 build_bank.py"
+  },
+  "engines": {"node": ">=20"},
+  "dependencies": {"nodemailer": "^6.10.0"}
+}

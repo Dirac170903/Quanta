@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QUANTA — Serie 01: Modos Normales 3D</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Three.js (3D Rendering) & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- KaTeX for crisp LaTeX Math Rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+  <!-- Google Font: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #e2e8f0;
+    }
+    canvas {
+      display: block;
+      outline: none;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    /* Estilo del Slider con la paleta de color */
+    input[type=range] {
+      accent-color: #06b6d4;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col justify-between">
+
+  <!-- TOP BAR / HEADER -->
+  <header class="w-full glass-panel sticky top-0 z-50 border-b border-slate-800 px-4 py-3 sm:px-8 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-orange-500 via-purple-600 to-cyan-400 flex items-center justify-center font-mono font-bold text-white shadow-lg shadow-purple-500/20 text-lg">
+        ℏ
+      </div>
+      <div>
+        <h1 class="font-mono font-black text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-purple-400 to-cyan-400 uppercase">
+          QUANTA
+        </h1>
+        <p class="text-xs text-slate-400 font-mono -mt-1">Serie 01 — Physical Wear & Normal Modes</p>
+      </div>
+    </div>
+    
+    <div class="flex items-center gap-2 bg-slate-900/80 px-3.5 py-1.5 rounded-full border border-purple-500/30 text-xs font-mono">
+      <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+      <span class="text-slate-300">Modo Activo: <span id="modeLabelDisplay" class="text-cyan-400 font-bold">(m=3, n=1)</span></span>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="w-full max-w-7xl mx-auto px-4 py-6 flex-1 flex flex-col lg:flex-row gap-6">
+
+    <!-- 3D VIEWPORT CONTAINER -->
+    <div class="lg:w-2/3 flex flex-col gap-4">
+      <div class="relative w-full h-[450px] sm:h-[520px] rounded-2xl overflow-hidden glass-panel border border-slate-800 shadow-2xl">
+        
+        <!-- 3D Canvas -->
+        <div id="canvasContainer" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+        <!-- Canvas Overlay Controls -->
+        <div class="absolute top-4 left-4 pointer-events-none flex flex-col gap-1 text-xs font-mono text-slate-400">
+          <div class="glass-panel px-3 py-1.5 rounded-lg border border-slate-700/50 flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+            <span>Arrastra para rotar 3D | Zoom con rueda</span>
+          </div>
+        </div>
+
+        <button id="btnResetCam" class="absolute bottom-4 right-4 glass-panel hover:bg-slate-800 text-xs font-mono text-slate-300 px-3 py-2 rounded-lg border border-slate-700 transition flex items-center gap-2 shadow-md">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          Reinstalar Cámara
+        </button>
+
+        <!-- Current Color Scale Legend -->
+        <div class="absolute bottom-4 left-4 glass-panel px-3 py-2 rounded-lg border border-slate-700/50 flex flex-col gap-1 text-[10px] font-mono">
+          <span class="text-slate-400">Amplitud u(x,y,t)</span>
+          <div class="w-36 h-2.5 rounded bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-400"></div>
+          <div class="flex justify-between text-slate-500 mt-0.5">
+            <span>-Máx (Cresta)</span>
+            <span>0 (Nodo)</span>
+            <span>+Máx (Valle)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- LaTeX Equation Overlay Card -->
+      <div class="glass-panel p-4 rounded-xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-mono text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-cyan-400 uppercase tracking-widest font-semibold">Ecuación de Onda Solución</span>
+          <div id="mathEquation" class="text-sm sm:text-base text-slate-100 overflow-x-auto py-1"></div>
+        </div>
+        <div class="text-right text-xs text-slate-400 font-mono hidden sm:block">
+          <div>Membrana Cuadrada 2D</div>
+          <div class="text-slate-500">Condiciones de Borde Fijas</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLS & SELECTION PANEL -->
+    <div class="lg:w-1/3 flex flex-col gap-5">
+      
+      <!-- Preset Modes Selector -->
+      <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col gap-4">
+        <h2 class="font-mono text-sm uppercase text-slate-300 font-semibold flex items-center justify-between">
+          <span>Modos Predeterminados</span>
+          <span class="text-xs font-normal text-cyan-400">QUANTA 2026</span>
+        </h2>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button data-m="3" data-n="1" class="mode-btn active bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white font-mono text-xs py-2 px-3 rounded-lg font-medium shadow-md transition hover:opacity-90">
+            (3, 1) <span class="block text-[9px] opacity-80 font-sans">Long Sleeve</span>
+          </button>
+          <button data-m="2" data-n="2" class="mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white">
+            (2, 2) <span class="block text-[9px] opacity-75 font-sans">Degenerado</span>
+          </button>
+          <button data-m="5" data-n="3" class="mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white">
+            (5, 3) <span class="block text-[9px] opacity-75 font-sans">Alta Frec.</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Simulation Parameters Form -->
+      <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col gap-5">
+        <h2 class="font-mono text-sm uppercase text-slate-300 font-semibold border-b border-slate-800 pb-2">
+          Parámetros Numéricos
+        </h2>
+
+        <!-- Mode m Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="sliderM" class="text-slate-300">Armónico X (<span id="mathParamM"></span>):</label>
+            <span id="valM" class="text-orange-400 font-bold">3</span>
+          </div>
+          <input type="range" id="sliderM" min="1" max="8" value="3" step="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+        </div>
+
+        <!-- Mode n Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="sliderN" class="text-slate-300">Armónico Y (<span id="mathParamN"></span>):</label>
+            <span id="valN" class="text-purple-400 font-bold">1</span>
+          </div>
+          <input type="range" id="sliderN" min="1" max="8" value="1" step="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+        </div>
+
+        <!-- Amplitude Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="sliderAmp" class="text-slate-300">Amplitud (<span id="mathParamA"></span>):</label>
+            <span id="valAmp" class="text-cyan-400 font-bold">1.0</span>
+          </div>
+          <input type="range" id="sliderAmp" min="0.2" max="2.5" value="1.0" step="0.1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+        </div>
+
+        <!-- Speed Slider -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <label for="sliderSpeed" class="text-slate-300">Frecuencia (<span id="mathParamOmega"></span>):</label>
+            <span id="valSpeed" class="text-slate-300">1.0x</span>
+          </div>
+          <input type="range" id="sliderSpeed" min="0" max="3" value="1.0" step="0.1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+        </div>
+
+        <!-- Action Play/Pause Button -->
+        <div class="pt-2 flex gap-3">
+          <button id="btnPlayPause" class="flex-1 bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 hover:opacity-90 text-white font-mono text-xs py-3 px-4 rounded-xl font-semibold shadow-lg transition flex items-center justify-center gap-2">
+            <svg id="iconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <svg id="iconPlay" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span id="lblPlayPause">Pausar Animación</span>
+          </button>
+
+          <button id="btnToggleMesh" class="glass-panel hover:bg-slate-800 text-slate-300 px-4 py-3 rounded-xl border border-slate-700 text-xs font-mono transition" title="Alternar Malla de Hilo">
+            📐 Malla
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- EDUCATIONAL SECTION / CONCEPTUAL BREAKDOWN -->
+  <section class="w-full max-w-7xl mx-auto px-4 py-8">
+    <div class="glass-panel p-6 sm:p-8 rounded-2xl border border-slate-800 flex flex-col gap-6">
+      
+      <div class="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-mono font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-purple-400 to-cyan-400 tracking-wide">
+            Física Detrás del Diseño: QUANTA
+          </h2>
+          <p class="text-xs text-slate-400 font-mono mt-1">Cómo los fenómenos numéricos de ondas se convierten en indumentaria científica</p>
+        </div>
+        <span class="bg-gradient-to-r from-orange-500/10 via-purple-500/10 to-cyan-500/10 text-cyan-400 border border-cyan-500/30 text-xs font-mono px-3 py-1 rounded-full w-fit">
+          Transferencia Tecnológica & Divulgación
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm text-slate-300">
+        
+        <!-- Concept 1 -->
+        <div class="flex flex-col gap-2 bg-slate-900/50 p-4 rounded-xl border border-slate-800/80">
+          <div class="flex items-center gap-2 text-orange-400 font-mono font-semibold">
+            <span class="w-6 h-6 rounded-full bg-orange-500/20 flex items-center justify-center text-xs">1</span>
+            <span>Modos Normales 2D</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Un modo normal es un patrón donde todos los puntos de la membrana oscilan sinusoidalmente con la misma frecuencia fija. Las soluciones están cuantizadas por números enteros pares o impares <span id="mathConcept1"></span>.
+          </p>
+        </div>
+
+        <!-- Concept 2 -->
+        <div class="flex flex-col gap-2 bg-slate-900/50 p-4 rounded-xl border border-slate-800/80">
+          <div class="flex items-center gap-2 text-purple-400 font-mono font-semibold">
+            <span class="w-6 h-6 rounded-full bg-purple-500/20 flex items-center justify-center text-xs">2</span>
+            <span>Líneas Nodales (Negro)</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Las regiones donde la función se anula <span id="mathConcept2"></span> corresponden a zonas de <strong>interferencia destructiva</strong>. En el estampado de las prendas de QUANTA, estas líneas determinan la geometría de las poleras.
+          </p>
+        </div>
+
+        <!-- Concept 3 -->
+        <div class="flex flex-col gap-2 bg-slate-900/50 p-4 rounded-xl border border-slate-800/80">
+          <div class="flex items-center gap-2 text-cyan-400 font-mono font-semibold">
+            <span class="w-6 h-6 rounded-full bg-cyan-500/20 flex items-center justify-center text-xs">3</span>
+            <span>Amplitudes Máximas (Mapa de Calor)</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Las crestas y valles representan la <strong>interferencia constructiva</strong>. La transición entre tonos cálidos y fríos refleja visualmente los gradientes de la solución calculada rigurosamente en Python.
+          </p>
+        </div>
+
+      </div>
+
+      <!-- Footer Info -->
+      <div class="pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row justify-between items-center text-xs font-mono text-slate-500 gap-2">
+        <span>Proyecto Taller III — Licenciatura en Física, Universidad de Valparaíso</span>
+        <span>Desarrollado por Joaquín Villanueva</span>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="w-full border-t border-slate-900 py-4 text-center text-xs font-mono text-slate-600">
+    QUANTA Apparel © 2026 — Divulgación Tangencial a través del Diseño Textil
+  </footer>
+
+  <!-- THREE.JS SIMULATION LOGIC -->
+  <script>
+    // --- STATE VARIABLES ---
+    let modeM = 3;
+    let modeN = 1;
+    let amplitude = 1.0;
+    let speed = 1.0;
+    let isPlaying = true;
+    let showWireframe = true;
+    let time = 0;
+
+    // --- THREE.JS SETUP ---
+    const container = document.getElementById('canvasContainer');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f19);
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(3.5, 3.0, 4.5);
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // Orbit Controls
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(5, 8, 5);
+    scene.add(dirLight);
+
+    const pointLight = new THREE.PointLight(0xa855f7, 1.2, 10);
+    pointLight.position.set(0, 3, 0);
+    scene.add(pointLight);
+
+    // Grid Floor Helper
+    const gridHelper = new THREE.GridHelper(6, 20, 0x334155, 0x1e293b);
+    gridHelper.position.y = -1.2;
+    scene.add(gridHelper);
+
+    // --- MEMBRANE GEOMETRY SETUP ---
+    const resolution = 120;
+    const L = 2.5;
+
+    const geometry = new THREE.PlaneGeometry(L, L, resolution, resolution);
+    geometry.rotateX(-Math.PI / 2);
+
+    // Custom Color Interpolator (Orange -> Purple -> Cyan Gradient)
+    function getQuantaGradientColor(val) {
+      let norm = (val + 1) / 2; // [0, 1]
+      norm = Math.max(0, Math.min(1, norm));
+
+      const color = new THREE.Color();
+      if (norm < 0.5) {
+        // Interpolate Orange (#f97316) to Purple (#9333ea)
+        const t = norm * 2;
+        color.r = THREE.MathUtils.lerp(0.97, 0.57, t);
+        color.g = THREE.MathUtils.lerp(0.45, 0.20, t);
+        color.b = THREE.MathUtils.lerp(0.08, 0.91, t);
+      } else {
+        // Interpolate Purple (#9333ea) to Cyan (#06b6d4)
+        const t = (norm - 0.5) * 2;
+        color.r = THREE.MathUtils.lerp(0.57, 0.02, t);
+        color.g = THREE.MathUtils.lerp(0.20, 0.71, t);
+        color.b = THREE.MathUtils.lerp(0.91, 0.83, t);
+      }
+      return color;
+    }
+
+    // Material
+    const material = new THREE.MeshStandardMaterial({
+      side: THREE.DoubleSide,
+      wireframe: false,
+      roughness: 0.3,
+      metalness: 0.2,
+      vertexColors: true
+    });
+
+    const membraneMesh = new THREE.Mesh(geometry, material);
+    scene.add(membraneMesh);
+
+    // Wireframe Overlay Mesh
+    const wireframeMaterial = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.25
+    });
+    const wireframeMesh = new THREE.Mesh(geometry, wireframeMaterial);
+    scene.add(wireframeMesh);
+
+    // Frame
+    const frameGeo = new THREE.BoxGeometry(L + 0.1, 0.08, L + 0.1);
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+    const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+    frameMesh.position.y = 0;
+    scene.add(frameMesh);
+
+    // --- MATHEMATICAL WAVE COMPUTATION ---
+    const posAttribute = geometry.attributes.position;
+    const vertexCount = posAttribute.count;
+    const colors = new Float32Array(vertexCount * 3);
+
+    function updateWave(delta) {
+      if (isPlaying) {
+        time += delta * speed * 3.5;
+      }
+
+      const cosT = Math.cos(time);
+
+      for (let i = 0; i < vertexCount; i++) {
+        const x = posAttribute.getX(i);
+        const z = posAttribute.getZ(i);
+
+        const xNorm = (x + L / 2) / L;
+        const yNorm = (z + L / 2) / L;
+
+        const spatial = Math.sin(modeM * Math.PI * xNorm) * Math.sin(modeN * Math.PI * yNorm);
+        const u = amplitude * 0.4 * spatial * cosT;
+
+        posAttribute.setY(i, u);
+
+        const normVal = amplitude > 0 ? (spatial * cosT) / 1.0 : 0;
+        const col = getQuantaGradientColor(normVal);
+
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+
+      posAttribute.needsUpdate = true;
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
+    }
+
+    // --- KATEX MATH RENDERING ---
+    function updateLaTeXDisplay() {
+      const mathContainer = document.getElementById('mathEquation');
+      const latexStr = `u_{${modeM},${modeN}}(x,y,t) = ${amplitude.toFixed(1)} \\cdot \\sin\\left(${modeM}\\pi \\frac{x}{L}\\right) \\sin\\left(${modeN}\\pi \\frac{y}{L}\\right) \\cos(\\omega t)`;
+      
+      katex.render(latexStr, mathContainer, {
+        throwOnError: false,
+        displayMode: true
+      });
+
+      document.getElementById('modeLabelDisplay').innerText = `(m=${modeM}, n=${modeN})`;
+    }
+
+    function renderStaticMath() {
+      katex.render('m', document.getElementById('mathParamM'));
+      katex.render('n', document.getElementById('mathParamN'));
+      katex.render('A', document.getElementById('mathParamA'));
+      katex.render('\\omega', document.getElementById('mathParamOmega'));
+      katex.render('(m,n)', document.getElementById('mathConcept1'));
+      katex.render('u_{m,n}(x,y) = 0', document.getElementById('mathConcept2'));
+    }
+
+    // --- INTERACTIVE UI LISTENERS ---
+    
+    // Sliders
+    document.getElementById('sliderM').addEventListener('input', (e) => {
+      modeM = parseInt(e.target.value);
+      document.getElementById('valM').innerText = modeM;
+      updateLaTeXDisplay();
+      clearActivePresetBtns();
+    });
+
+    document.getElementById('sliderN').addEventListener('input', (e) => {
+      modeN = parseInt(e.target.value);
+      document.getElementById('valN').innerText = modeN;
+      updateLaTeXDisplay();
+      clearActivePresetBtns();
+    });
+
+    document.getElementById('sliderAmp').addEventListener('input', (e) => {
+      amplitude = parseFloat(e.target.value);
+      document.getElementById('valAmp').innerText = amplitude.toFixed(1);
+      updateLaTeXDisplay();
+    });
+
+    document.getElementById('sliderSpeed').addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      document.getElementById('valSpeed').innerText = `${speed.toFixed(1)}x`;
+    });
+
+    // Preset Buttons
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    modeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach(b => {
+          b.className = 'mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white';
+        });
+        btn.className = 'mode-btn active bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white font-mono text-xs py-2 px-3 rounded-lg font-medium shadow-md transition hover:opacity-90';
+
+        modeM = parseInt(btn.dataset.m);
+        modeN = parseInt(btn.dataset.n);
+        
+        document.getElementById('sliderM').value = modeM;
+        document.getElementById('sliderN').value = modeN;
+        document.getElementById('valM').innerText = modeM;
+        document.getElementById('valN').innerText = modeN;
+        
+        updateLaTeXDisplay();
+      });
+    });
+
+    function clearActivePresetBtns() {
+      modeBtns.forEach(b => {
+        b.className = 'mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white';
+      });
+    }
+
+    // Play / Pause Toggle
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const iconPlay = document.getElementById('iconPlay');
+    const iconPause = document.getElementById('iconPause');
+    const lblPlayPause = document.getElementById('lblPlayPause');
+
+    btnPlayPause.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      if (isPlaying) {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+        lblPlayPause.innerText = 'Pausar Animación';
+      } else {
+        iconPause.classList.add('hidden');
+        iconPlay.classList.remove('hidden');
+        lblPlayPause.innerText = 'Reanudar Animación';
+      }
+    });
+
+    // Wireframe Toggle
+    document.getElementById('btnToggleMesh').addEventListener('click', () => {
+      showWireframe = !showWireframe;
+      wireframeMesh.visible = showWireframe;
+    });
+
+    // Reset Camera
+    document.getElementById('btnResetCam').addEventListener('click', () => {
+      camera.position.set(3.5, 3.0, 4.5);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    });
+
+    // Window Resize Handler
+    window.addEventListener('resize', () => {
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    });
+
+    // --- ANIMATION LOOP ---
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      updateWave(delta);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // --- INIT ON LOAD ---
+    window.onload = function() {
+      renderStaticMath();
+      updateLaTeXDisplay();
+      animate();
+    };
+  </script>
+</body>
+</html>
