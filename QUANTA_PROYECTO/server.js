@@ -265,7 +265,7 @@ async function route(req,res){
     const feedback={correct:valid,correctIndex:q.correct,explanation:q.explanation,earned};
     r.index++;
     if(r.index===r.ids.length){const final=finishRound(u);save();return respond(res,200,{finished:true,feedback,final,profile:profile(u)});}
-    r.started=Date.now();save();return respond(res,200,{finished:false,feedback,active:activePublic(u),profile:profile(u)});
+    r.started=Date.now()+2200;save();return respond(res,200,{finished:false,feedback,active:activePublic(u),profile:profile(u)});
   }
   return error(res,404,'Ruta API no encontrada.');
 }
