@@ -22,7 +22,7 @@ const DB_PATH=path.join(DATA_DIR,'accounts.json');
 const RAW_BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
 const BANK=(Array.isArray(RAW_BANK)?RAW_BANK:RAW_BANK.questions||[]).map(q=>({
   ...q,
-  topic:q.topic||q.category||'General',
+  topic:String(q.topic||q.category||'General').replace(/\s*#\d+\s*$/,'').trim(),
   correct:q.correct!==undefined?q.correct:q.answerIndex
 }));
 const BANKMAP=new Map(BANK.map(x=>[x.id,x]));
