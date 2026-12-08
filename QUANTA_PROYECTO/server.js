@@ -20,8 +20,9 @@ const RESET_SCORES=String(process.env.QUANTA_RESET_SCORES||'').toLowerCase()==='
 const DATA_DIR=path.resolve(__dirname,process.env.QUANTA_DATA_DIR||'private-data');
 const DB_PATH=path.join(DATA_DIR,'accounts.json');
 const RAW_BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
-const BANK=(Array.isArray(RAW_BANK)?RAW_BANK:RAW_BANK.questions||[]).map(q=>({
+const BANK=(Array.isArray(RAW_BANK)?RAW_BANK:RAW_BANK.questions||[]).map((q,idx)=>({
   ...q,
+  id:idx+1,
   topic:String(q.topic||q.category||'General').replace(/\s*#\d+\s*$/,'').trim(),
   correct:q.correct!==undefined?q.correct:q.answerIndex
 }));
