@@ -782,6 +782,35 @@ const today = () => {
   return `${p.year}-${p.month}-${p.day}`;
 };
 const setText = (id, value) => { const node=$(id); if(node) node.textContent=String(value); };
+  function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function renderMathHtml(text) {
+  const src = String(text ?? '');
+  if (!window.katex) return escapeHtml(src);
+  const pattern = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$)/g;
+  let out = '', last = 0, m;
+  while ((m = pattern.exec(src)) !== null) {
+    out += escapeHtml(src.slice(last, m.index));
+    const tok = m[0];
+    const display = tok.startsWith('$$') || tok.startsWith('\\[');
+    const expr = tok.startsWith('$$') ? tok.slice(2, -2)
+               : tok.startsWith('$') ? tok.slice(1, -1)
+               : tok.slice(2, -2);
+    try {
+      out += window.katex.renderToString(expr.trim(), { displayMode: display, throwOnError: false });
+    } catch {
+      out += escapeHtml(tok);
+    }
+    last = m.index + tok.length;
+  }
+  out += escapeHtml(src.slice(last));
+  return out;
+}
+function setMath(id, value) {
+  const node = $(id);
+  if (node) node.innerHTML = renderMathHtml(value);
+}
 const show = (id, yes) => $(id).classList.toggle('hidden', !yes);
 function status(msg, danger=false) { setText('toast',msg); $('toast').className = 'text-xs min-h-5 mt-2 '+(danger?'text-orange-400':'text-cyan-300'); }
 function authError(msg, ok=false) { setText('authError',msg); $('authError').className='text-xs min-h-5 '+(ok?'text-cyan-400':'text-orange-400'); }
@@ -967,7 +996,7 @@ function renderQuestion(round){
   show('startPanel',false);show('roundResult',false);show('questionPanel',true);show('feedbackBox',false);
   setText('qCount',`${round.index+1}/${round.number||ROUND_SIZE}`);
   setText('currentScore',formatNum(round.score));setText('qTopic',round.question.topic);
-  setText('questionText',round.question.question);
+  setMath('questionText',round.question.question);
   const area=$('optionsContainer');area.replaceChildren();
   round.question.options.forEach((opt,i)=>{
     const btn=document.createElement('button');btn.type='button';btn.textContent=`${'ABCD'[i]}.  ${opt}`;
