@@ -13,7 +13,10 @@ if(fs.existsSync(envFile))for(const line of fs.readFileSync(envFile,'utf8').spli
   process.env[m[1]]=m[2].replace(/^['"]|['"]$/g,'');
 }
 const PORT=Number(process.env.QUANTA_PORT||3000);
-const END=Date.parse(process.env.QUANTA_TOURNAMENT_END||'2026-12-09T02:59:59Z');
+// 2026-12-10T03:00:00Z = 2026-12-10 00:00:00 UTC (fin del 9 de diciembre en Chile -03:00)
+const END=Date.parse(process.env.QUANTA_TOURNAMENT_END||'2026-12-10T03:00:00Z');
+const ADMIN_KEY=String(process.env.QUANTA_ADMIN_KEY||'');
+const RESET_SCORES=String(process.env.QUANTA_RESET_SCORES||'').toLowerCase()==='true';
 const DATA_DIR=path.resolve(__dirname,process.env.QUANTA_DATA_DIR||'private-data');
 const DB_PATH=path.join(DATA_DIR,'accounts.json');
 const BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
@@ -45,6 +48,15 @@ if(db.version!==1||typeof db.users!=='object')throw Error('Estructura de datos i
 function save(){
   const tmp=DB_PATH+'.tmp';
   fs.writeFileSync(tmp,JSON.stringify(db),{encoding:'utf8',mode:0o600});fs.renameSync(tmp,DB_PATH);
+}
+if(RESET_SCORES){
+  const today=localDay();
+  for(const u of Object.values(db.users||{})){
+    u.total=0;u.best=0;u.rounds=0;u.seen=[];u.active=null;delete u.lastResult;
+    u.daily={date:today,used:0};
+  }
+  save();
+  console.log('Puntajes reiniciados en todos los usuarios (cuentas y correos conservados).');
 }
 function respond(res,status,payload){
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(payload));
@@ -146,6 +158,15 @@ async function route(req,res){
   if(!p.startsWith('/api/'))return error(res,404,'No encontrado.');
   if(method==='POST'&&!verifyOrigin(req))return error(res,403,'Origen no autorizado.');
   const ip=req.socket.remoteAddress||'unknown';
+  if(p==='/api/admin/export'&&method==='GET'){
+    const key=url.searchParams.get('key')||'';
+    if(!ADMIN_KEY||key!==ADMIN_KEY)return error(res,404,'No encontrado.');
+    const users=Object.values(db.users||{}).map(u=>{
+      rollover(u);
+      return {name:u.name,email:u.email,total:u.total||0,best:u.best||0,rounds:u.rounds||0,attemptsToday:u.daily.used};
+    }).sort((a,b)=>(b.total||0)-(a.total||0));
+    return respond(res,200,{count:users.length,exportedAt:new Date().toISOString(),users});
+  }
   if(p==='/api/health'&&method==='GET')return respond(res,200,{mode:'server',mailEnabled:smtpEnabled,questionCount:BANK.length,endsAt:new Date(END).toISOString()});
   if(p==='/api/me'&&method==='GET'){const u=logged(req);if(u){syncStale(u);return respond(res,200,{profile:profile(u)});}return respond(res,200,{profile:null});}
   if(p==='/api/ranking'&&method==='GET')return respond(res,200,{ranking:leaderboard()});
