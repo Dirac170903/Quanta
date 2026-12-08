@@ -248,7 +248,7 @@
         <div>
           <p class="font-mono text-[11px] uppercase tracking-[.22em] font-bold text-orange-400">Divulgación · Desafío · Comunidad</p>
           <h2 class="font-mono font-black text-2xl sm:text-3xl text-white mt-2">QUANTA CHALLENGE <span class="text-cyan-400">2026</span></h2>
-          <p class="text-sm text-slate-300 mt-3 max-w-2xl leading-relaxed">Una competencia diaria de divulgación científica, descubrimientos y actualidad en física y astronomía. Cada ronda presenta 10 preguntas aleatorias con 15 segundos por respuesta y bonificación por rapidez.</p>
+          <p class="text-sm text-slate-300 mt-3 max-w-2xl leading-relaxed">Una competencia diaria de divulgación científica, descubrimientos y actualidad en física y astronomía. Cada ronda presenta 10 preguntas aleatorias con 20 segundos por respuesta y bonificación por rapidez.</p>
           <p class="text-xs text-slate-400 mt-2">3 intentos por día · Puntaje acumulativo · Preguntas aleatorias sin repetir · Sin acceso con Google ni redes sociales</p>
         </div>
         <div class="bg-slate-950/80 border border-slate-700 rounded-xl py-3 px-5 text-center shrink-0">
@@ -771,7 +771,7 @@ const $ = id => document.getElementById(id);
 const END = new Date('2026-12-10T03:00:00Z').getTime(); // 05-dic-2026 23:59:59 Chile.
 const DBKEY = 'quanta_profiles_v3';
 const LOCAL_QUESTION_BANK = window.QUANTA_LOCAL_BANK || [];
-const ROUND_SIZE = 10, MAX_ATTEMPTS = 3, SECONDS = 15;
+const ROUND_SIZE = 10, MAX_ATTEMPTS = 3, SECONDS = 20;
 let online = false, mailEnabled = false, user = null, localKey = null;
 let current = null, answering = false, tick = null, feedbackTimeout = null, modeReady = false;
 const state = { db: null, tab: 'sim', authTab: 'login' };
@@ -936,7 +936,7 @@ async function refreshStatus(){
     if(current){renderQuestion(current);}else{
       const label=user.attempts>=MAX_ATTEMPTS?'Ya utilizaste los tres intentos de hoy. Vuelve mañana.':
         user.remaining<ROUND_SIZE?'Ya completaste las 1.000 preguntas de esta edición. No se repetirán.':
-        'Cada ronda contiene 10 preguntas inéditas para tu cuenta, con 15 segundos por respuesta.';
+        'Cada ronda contiene 10 preguntas inéditas para tu cuenta, con 20 segundos por respuesta.';
       displayGate(label);
     }
     await refreshRanking();
