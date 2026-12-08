@@ -25,15 +25,23 @@ const cleanMath=s=>String(s||'')
   .replace(/\x0d(ho|ight)/g,'\\r$1')
   .replace(/\\\\([a-zA-Z]+)/g,'\\$1');
 const RAW_BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
-const BANK=(Array.isArray(RAW_BANK)?RAW_BANK:RAW_BANK.questions||[]).map((q,idx)=>({
-  ...q,
-  id:idx+1,
-  topic:String(q.topic||q.category||'General').replace(/\s*#\d+\s*$/,'').trim(),
-  question:cleanMath(String(q.question||'').replace(/\s*\([^)]*#\d+\)\s*$/,'').trim()),
-  options:(q.options||[]).map(o=>cleanMath(o)),
-  explanation:cleanMath(q.explanation||''),
-  correct:q.correct!==undefined?q.correct:q.answerIndex
-}));
+const seenQuestions=new Set();
+const BANK=(Array.isArray(RAW_BANK)?RAW_BANK:RAW_BANK.questions||[]).reduce((acc,q)=>{
+  const question=cleanMath(String(q.question||'').replace(/\s*\([^)]*#\d+\)\s*$/,'').trim());
+  const norm=question.toLocaleLowerCase('es').replace(/\s+/g,' ');
+  if(!question||seenQuestions.has(norm))return acc;
+  seenQuestions.add(norm);
+  acc.push({
+    ...q,
+    id:acc.length+1,
+    topic:String(q.topic||q.category||'General').replace(/\s*#\d+\s*$/,'').trim(),
+    question,
+    options:(q.options||[]).map(o=>cleanMath(o)),
+    explanation:cleanMath(q.explanation||''),
+    correct:q.correct!==undefined?q.correct:q.answerIndex
+  });
+  return acc;
+},[]);
 const BANKMAP=new Map(BANK.map(x=>[x.id,x]));
 const QUESTION_COUNT=10;
 const RESPONSE_MS=20000;
