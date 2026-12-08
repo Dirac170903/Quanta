@@ -999,7 +999,7 @@ function renderQuestion(round){
   setMath('questionText',round.question.question);
   const area=$('optionsContainer');area.replaceChildren();
   round.question.options.forEach((opt,i)=>{
-    const btn=document.createElement('button');btn.type='button';btn.textContent=`${'ABCD'[i]}.  ${opt}`;
+    const btn=document.createElement('button');btn.type='button';btn.innerHTML=`<span class="font-mono font-bold mr-2">${'ABCD'[i]}.</span><span>${renderMathHtml(opt)}</span>`;
     btn.className='option-btn w-full text-left p-3.5 rounded-xl bg-slate-900/75 border border-slate-700 hover:border-cyan-400 text-sm text-slate-200 transition focus:outline-none focus:ring-2 focus:ring-cyan-500';
     btn.onclick=()=>answer(i);
     area.append(btn);
@@ -1031,7 +1031,7 @@ async function answer(choice){
     if(choice>=0 && buttons[choice])buttons[choice].classList.add(fb.correct?'!border-emerald-400':'!border-red-400');
     if(buttons[fb.correctIndex])buttons[fb.correctIndex].classList.add('!border-emerald-400','!bg-emerald-500/15');
     show('feedbackBox',true);setText('feedbackLabel',fb.correct?`Correcto · +${fb.earned} puntos`:(choice===-1?'Tiempo agotado':'Respuesta incorrecta'));
-    setText('feedbackReason',fb.explanation);
+    setMath('feedbackReason',fb.explanation);
     feedbackTimeout=setTimeout(async()=>{
       if(response.finished){showResult(response.final);await refreshRanking();}
       else{current=response.active;renderQuestion(current);}
