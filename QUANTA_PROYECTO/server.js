@@ -22,7 +22,7 @@ const DB_PATH=path.join(DATA_DIR,'accounts.json');
 const BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
 const BANKMAP=new Map(BANK.map(x=>[x.id,x]));
 const QUESTION_COUNT=10;
-const RESPONSE_MS=15000;
+const RESPONSE_MS=20000;
 const DAY_ATTEMPTS=3;
 const MAX_BODY=16000;
 const publicHtml=path.join(__dirname,'public','index.html');
@@ -238,7 +238,7 @@ async function route(req,res){
     if(!Number.isInteger(choice)||choice< -1||choice>3)return error(res,400,'Alternativa no válida.');
     const msLeft=r.started+RESPONSE_MS-Date.now();
     const valid=choice===q.correct&&msLeft>0;
-    const earned=valid?100+10*Math.max(0,Math.min(15,Math.ceil(msLeft/1000))):0;
+    const earned=valid?100+10*Math.max(0,Math.min(20,Math.ceil(msLeft/1000))):0;
     if(valid){r.score+=earned;r.correct++;}
     const feedback={correct:valid,correctIndex:q.correct,explanation:q.explanation,earned};
     r.index++;
