@@ -19,7 +19,12 @@ const ADMIN_KEY=String(process.env.QUANTA_ADMIN_KEY||'');
 const RESET_SCORES=String(process.env.QUANTA_RESET_SCORES||'').toLowerCase()==='true';
 const DATA_DIR=path.resolve(__dirname,process.env.QUANTA_DATA_DIR||'private-data');
 const DB_PATH=path.join(DATA_DIR,'accounts.json');
-const BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
+const RAW_BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
+const BANK=(Array.isArray(RAW_BANK)?RAW_BANK:RAW_BANK.questions||[]).map(q=>({
+  ...q,
+  topic:q.topic||q.category||'General',
+  correct:q.correct!==undefined?q.correct:q.answerIndex
+}));
 const BANKMAP=new Map(BANK.map(x=>[x.id,x]));
 const QUESTION_COUNT=10;
 const RESPONSE_MS=20000;
