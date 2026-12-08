@@ -772,7 +772,7 @@ const DBKEY = 'quanta_profiles_v3';
 const LOCAL_QUESTION_BANK = window.QUANTA_LOCAL_BANK || [];
 const ROUND_SIZE = 10, MAX_ATTEMPTS = 3, SECONDS = 20;
 let online = false, mailEnabled = false, user = null, localKey = null;
-let current = null, answering = false, tick = null, feedbackTimeout = null, modeReady = false;
+let current = null, answering = false, tick = null, feedbackTimeout = null, modeReady = false, clockOffset = 0;
 const state = { db: null, tab: 'sim', authTab: 'login' };
 const enc = new TextEncoder();
 const today = () => {
@@ -839,6 +839,8 @@ function listRanking(){
 }
 async function api(path,method='GET',body){
   const res=await fetch('/api'+path,{method,credentials:'same-origin',headers: body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  const srvDate=res.headers.get('Date');
+  if(srvDate){const t=Date.parse(srvDate);if(!Number.isNaN(t))clockOffset=t-Date.now();}
   let payload={};try{payload=await res.json();}catch{}
   if(!res.ok)throw Error(payload.error||`Error HTTP ${res.status}`);
   return payload;
@@ -1003,7 +1005,7 @@ function renderQuestion(round){
     btn.onclick=()=>answer(i);
     area.append(btn);
   });
-  function count(){const ms=Math.max(0,round.deadline-Date.now());setText('timerBadge',`${(ms/1000).toFixed(1)} s`);$('timerBadge').classList.toggle('text-orange-400',ms<=5000);if(ms<=0){clearInterval(tick);if(!answering)answer(-1);}}
+  function count(){const ms=Math.max(0,round.deadline-(Date.now()+clockOffset));setText('timerBadge',`${(ms/1000).toFixed(1)} s`);$('timerBadge').classList.toggle('text-orange-400',ms<=5000);if(ms<=0){clearInterval(tick);if(!answering)answer(-1);}}
   count();tick=setInterval(count,100);
 }
 async function answer(choice){
