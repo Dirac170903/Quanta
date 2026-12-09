@@ -105,132 +105,151 @@
   </header>
 
   <!-- MAIN CONTAINER -->
-  <main id="simSection" class="relative z-10 w-full max-w-7xl mx-auto px-4 py-6 flex-1 flex flex-col lg:flex-row gap-6">
+  <main id="simSection" class="relative z-10 w-full max-w-7xl mx-auto px-4 py-6 flex-1 flex flex-col gap-6">
 
-    <!-- 3D VIEWPORT CONTAINER -->
-    <div class="lg:w-2/3 flex flex-col gap-4">
-      <div class="relative w-full h-[450px] sm:h-[520px] rounded-2xl overflow-hidden glass-panel border border-slate-800 shadow-2xl">
-        
-        <!-- 3D Canvas -->
-        <div id="canvasContainer" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
-
-        <!-- Canvas Overlay Controls -->
-        <div class="absolute top-4 left-4 pointer-events-none flex flex-col gap-1 text-xs font-mono text-slate-400">
-          <div class="glass-panel px-3 py-1.5 rounded-lg border border-slate-700/50 flex items-center gap-2">
-            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
-            <span>Arrastra para rotar 3D | Zoom con rueda</span>
-          </div>
-        </div>
-
-        <button id="btnResetCam" class="absolute bottom-4 right-4 glass-panel hover:bg-slate-800 text-xs font-mono text-slate-300 px-3 py-2 rounded-lg border border-slate-700 transition flex items-center gap-2 shadow-md">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-          Restablecer cámara
-        </button>
-
-        <!-- Current Color Scale Legend -->
-        <div class="absolute bottom-4 left-4 glass-panel px-3 py-2 rounded-lg border border-slate-700/50 flex flex-col gap-1 text-[10px] font-mono">
-          <span class="text-slate-400">Amplitud u(x,y,t)</span>
-          <div class="w-36 h-2.5 rounded bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-400"></div>
-          <div class="flex justify-between text-slate-500 mt-0.5">
-            <span>−Máx</span>
-            <span>0 (Nodo)</span>
-            <span>+Máx</span>
-          </div>
-        </div>
+    <!-- ECUACIÓN GENERAL EN EL INICIO (SIN VALORES NUMÉRICOS) -->
+    <div class="glass-panel p-4 sm:p-5 rounded-2xl border border-slate-800 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="w-full sm:w-auto">
+        <span class="text-xs font-mono text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-purple-400 to-cyan-400 uppercase tracking-widest font-semibold">
+          Modelo Analítico · Función General (Sin Valores)
+        </span>
+        <div id="mathGeneralEquation" class="text-sm sm:text-base text-slate-100 overflow-x-auto py-1"></div>
       </div>
-
-      <!-- LaTeX Equation Overlay Card -->
-      <div class="glass-panel p-4 rounded-xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <span class="text-xs font-mono text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-cyan-400 uppercase tracking-widest font-semibold">Ecuación de Onda Solución</span>
-          <div id="mathEquation" class="text-sm sm:text-base text-slate-100 overflow-x-auto py-1"></div>
-        </div>
-        <div class="text-right text-xs text-slate-400 font-mono hidden sm:block">
-          <div>Membrana Cuadrada 2D</div>
-          <div class="text-slate-500">Condiciones de Borde Fijas</div>
-        </div>
+      <div class="text-left sm:text-right text-xs text-slate-400 font-mono shrink-0 w-full sm:w-auto border-t sm:border-t-0 border-slate-800 pt-2 sm:pt-0">
+        <div>Membrana Cuadrada 2D</div>
+        <div class="text-slate-500">Condiciones de Borde Fijas</div>
       </div>
     </div>
 
-    <!-- CONTROLS & SELECTION PANEL -->
-    <div class="lg:w-1/3 flex flex-col gap-5">
-      
-      <!-- Preset Modes Selector -->
-      <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col gap-4">
-        <h2 class="font-mono text-sm uppercase text-slate-300 font-semibold flex items-center justify-between">
-          <span>Modos Predeterminados</span>
-          <span class="text-xs font-normal text-cyan-400">QUANTA 2026</span>
-        </h2>
+    <!-- SIMULADOR 3D + PANEL DE CONTROL -->
+    <div class="flex flex-col lg:flex-row gap-6">
 
-        <div class="grid grid-cols-3 gap-2">
-          <button data-m="3" data-n="1" class="mode-btn active bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white font-mono text-xs py-2 px-3 rounded-lg font-medium shadow-md transition hover:opacity-90">
-            (3, 1) <span class="block text-[9px] opacity-80 font-sans">Long Sleeve</span>
+      <!-- 3D VIEWPORT CONTAINER -->
+      <div class="lg:w-2/3 flex flex-col gap-4">
+        <div class="relative w-full h-[450px] sm:h-[520px] rounded-2xl overflow-hidden glass-panel border border-slate-800 shadow-2xl">
+          
+          <!-- 3D Canvas -->
+          <div id="canvasContainer" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+          <!-- Canvas Overlay Controls -->
+          <div class="absolute top-4 left-4 pointer-events-none flex flex-col gap-1 text-xs font-mono text-slate-400">
+            <div class="glass-panel px-3 py-1.5 rounded-lg border border-slate-700/50 flex items-center gap-2">
+              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+              <span>Arrastra para rotar 3D | Zoom con rueda</span>
+            </div>
+          </div>
+
+          <button id="btnResetCam" class="absolute bottom-4 right-4 glass-panel hover:bg-slate-800 text-xs font-mono text-slate-300 px-3 py-2 rounded-lg border border-slate-700 transition flex items-center gap-2 shadow-md">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            Restablecer cámara
           </button>
-          <button data-m="2" data-n="2" class="mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white">
-            (2, 2) <span class="block text-[9px] opacity-75 font-sans">Degenerado</span>
-          </button>
-          <button data-m="5" data-n="3" class="mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white">
-            (5, 3) <span class="block text-[9px] opacity-75 font-sans">Alta Frec.</span>
-          </button>
+
+          <!-- Current Color Scale Legend -->
+          <div class="absolute bottom-4 left-4 glass-panel px-3 py-2 rounded-lg border border-slate-700/50 flex flex-col gap-1 text-[10px] font-mono">
+            <span class="text-slate-400">Amplitud u(x,y,t)</span>
+            <div class="w-36 h-2.5 rounded bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-400"></div>
+            <div class="flex justify-between text-slate-500 mt-0.5">
+              <span>−Máx</span>
+              <span>0 (Nodo)</span>
+              <span>+Máx</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- LaTeX Equation Overlay Card (CON VALORES CAMBIADOS EN VIVO) -->
+        <div class="glass-panel p-4 rounded-xl border border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="w-full sm:w-auto">
+            <span class="text-xs font-mono text-cyan-400 uppercase tracking-widest font-semibold">Animación Actual · Función con Valores Aplicados</span>
+            <div id="mathEquation" class="text-sm sm:text-base text-slate-100 overflow-x-auto py-1"></div>
+          </div>
+          <div class="text-right text-xs text-slate-400 font-mono hidden sm:block shrink-0">
+            <div>Modo <span id="eqModeTag" class="text-cyan-400 font-bold">(3, 1)</span></div>
+            <div class="text-slate-500">Parámetros en Tiempo Real</div>
+          </div>
         </div>
       </div>
 
-      <!-- Simulation Parameters Form -->
-      <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col gap-5">
-        <h2 class="font-mono text-sm uppercase text-slate-300 font-semibold border-b border-slate-800 pb-2">
-          Parámetros Numéricos
-        </h2>
+      <!-- CONTROLS & SELECTION PANEL -->
+      <div class="lg:w-1/3 flex flex-col gap-5">
+        
+        <!-- Preset Modes Selector -->
+        <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col gap-4">
+          <h2 class="font-mono text-sm uppercase text-slate-300 font-semibold flex items-center justify-between">
+            <span>Modos Predeterminados</span>
+            <span class="text-xs font-normal text-cyan-400">QUANTA 2026</span>
+          </h2>
 
-        <!-- Mode m Slider -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex justify-between text-xs font-mono">
-            <label for="sliderM" class="text-slate-300">Armónico X (<span id="mathParamM"></span>):</label>
-            <span id="valM" class="text-orange-400 font-bold">3</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-m="3" data-n="1" class="mode-btn active bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 text-white font-mono text-xs py-2 px-3 rounded-lg font-medium shadow-md transition hover:opacity-90">
+              (3, 1) <span class="block text-[9px] opacity-80 font-sans">Long Sleeve</span>
+            </button>
+            <button data-m="2" data-n="2" class="mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white">
+              (2, 2) <span class="block text-[9px] opacity-75 font-sans">Degenerado</span>
+            </button>
+            <button data-m="5" data-n="3" class="mode-btn bg-slate-800 text-slate-300 font-mono text-xs py-2 px-3 rounded-lg font-medium border border-slate-700 transition hover:bg-slate-700 hover:text-white">
+              (5, 3) <span class="block text-[9px] opacity-75 font-sans">Alta Frec.</span>
+            </button>
           </div>
-          <input type="range" id="sliderM" min="1" max="8" value="3" step="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
         </div>
 
-        <!-- Mode n Slider -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex justify-between text-xs font-mono">
-            <label for="sliderN" class="text-slate-300">Armónico Y (<span id="mathParamN"></span>):</label>
-            <span id="valN" class="text-purple-400 font-bold">1</span>
+        <!-- Simulation Parameters Form -->
+        <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col gap-5">
+          <h2 class="font-mono text-sm uppercase text-slate-300 font-semibold border-b border-slate-800 pb-2">
+            Parámetros Numéricos
+          </h2>
+
+          <!-- Mode m Slider -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-xs font-mono">
+              <label for="sliderM" class="text-slate-300">Armónico X (<span id="mathParamM"></span>):</label>
+              <span id="valM" class="text-orange-400 font-bold">3</span>
+            </div>
+            <input type="range" id="sliderM" min="1" max="8" value="3" step="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
           </div>
-          <input type="range" id="sliderN" min="1" max="8" value="1" step="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
-        </div>
 
-        <!-- Amplitude Slider -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex justify-between text-xs font-mono">
-            <label for="sliderAmp" class="text-slate-300">Amplitud (<span id="mathParamA"></span>):</label>
-            <span id="valAmp" class="text-cyan-400 font-bold">1.0</span>
+          <!-- Mode n Slider -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-xs font-mono">
+              <label for="sliderN" class="text-slate-300">Armónico Y (<span id="mathParamN"></span>):</label>
+              <span id="valN" class="text-purple-400 font-bold">1</span>
+            </div>
+            <input type="range" id="sliderN" min="1" max="8" value="1" step="1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
           </div>
-          <input type="range" id="sliderAmp" min="0.2" max="2.5" value="1.0" step="0.1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
-        </div>
 
-        <!-- Speed Slider -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex justify-between text-xs font-mono">
-            <label for="sliderSpeed" class="text-slate-300">Frecuencia (<span id="mathParamOmega"></span>):</label>
-            <span id="valSpeed" class="text-slate-300">1.0x</span>
+          <!-- Amplitude Slider -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-xs font-mono">
+              <label for="sliderAmp" class="text-slate-300">Amplitud (<span id="mathParamA"></span>):</label>
+              <span id="valAmp" class="text-cyan-400 font-bold">1.0</span>
+            </div>
+            <input type="range" id="sliderAmp" min="0.2" max="2.5" value="1.0" step="0.1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
           </div>
-          <input type="range" id="sliderSpeed" min="0" max="3" value="1.0" step="0.1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+
+          <!-- Speed Slider -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-xs font-mono">
+              <label for="sliderSpeed" class="text-slate-300">Frecuencia (<span id="mathParamOmega"></span>):</label>
+              <span id="valSpeed" class="text-slate-300">1.0x</span>
+            </div>
+            <input type="range" id="sliderSpeed" min="0" max="3" value="1.0" step="0.1" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+          </div>
+
+          <!-- Action Play/Pause Button -->
+          <div class="pt-2 flex gap-3">
+            <button id="btnPlayPause" class="flex-1 bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 hover:opacity-90 text-white font-mono text-xs py-3 px-4 rounded-xl font-semibold shadow-lg transition flex items-center justify-center gap-2">
+              <svg id="iconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <svg id="iconPlay" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <span id="lblPlayPause">Pausar Animación</span>
+            </button>
+
+            <button id="btnToggleMesh" class="glass-panel hover:bg-slate-800 text-slate-300 px-4 py-3 rounded-xl border border-slate-700 text-xs font-mono transition" title="Alternar Malla de Hilo">
+              📐 Malla
+            </button>
+          </div>
+
         </div>
-
-        <!-- Action Play/Pause Button -->
-        <div class="pt-2 flex gap-3">
-          <button id="btnPlayPause" class="flex-1 bg-gradient-to-r from-orange-500 via-purple-600 to-cyan-500 hover:opacity-90 text-white font-mono text-xs py-3 px-4 rounded-xl font-semibold shadow-lg transition flex items-center justify-center gap-2">
-            <svg id="iconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-            <svg id="iconPlay" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            <span id="lblPlayPause">Pausar Animación</span>
-          </button>
-
-          <button id="btnToggleMesh" class="glass-panel hover:bg-slate-800 text-slate-300 px-4 py-3 rounded-xl border border-slate-700 text-xs font-mono transition" title="Alternar Malla de Hilo">
-            📐 Malla
-          </button>
-        </div>
-
       </div>
+
     </div>
   </main>
 
@@ -294,7 +313,7 @@
               </div>
               <div class="flex flex-wrap justify-between items-center gap-3">
                 <span id="qTopic" class="text-xs uppercase tracking-wider font-mono text-purple-400">Divulgación</span>
-                <span id="timerBadge" class="text-sm text-cyan-300 font-mono font-bold bg-slate-950/80 px-3 py-2 rounded-lg border border-slate-700">15.0 s</span>
+                <span id="timerBadge" class="text-sm text-cyan-300 font-mono font-bold bg-slate-950/80 px-3 py-2 rounded-lg border border-slate-700">20.0 s</span>
               </div>
               <h3 id="questionText" class="text-lg font-semibold leading-relaxed text-white">Cargando pregunta...</h3>
               <div id="optionsContainer" class="grid gap-2"></div>
@@ -590,8 +609,10 @@
 
     // --- KATEX MATH RENDERING ---
     function updateLaTeXDisplay() {
+      if (!window.katex) return;
       const mathContainer = document.getElementById('mathEquation');
-      const latexStr = `u_{${modeM},${modeN}}(x,y,t) = ${amplitude.toFixed(1)} \\cdot \\sin\\left(${modeM}\\pi \\frac{x}{L}\\right) \\sin\\left(${modeN}\\pi \\frac{y}{L}\\right) \\cos(\\omega t)`;
+      const omegaFactor = speed === 1.0 ? '' : `${speed.toFixed(1)}\\,`;
+      const latexStr = `u_{${modeM},${modeN}}(x,y,t) = ${amplitude.toFixed(1)} \\sin\\left(${modeM}\\pi \\frac{x}{L}\\right) \\sin\\left(${modeN}\\pi \\frac{y}{L}\\right) \\cos(${omegaFactor}\\omega t)`;
       
       katex.render(latexStr, mathContainer, {
         throwOnError: false,
@@ -599,9 +620,20 @@
       });
 
       document.getElementById('modeLabelDisplay').innerText = `(m=${modeM}, n=${modeN})`;
+      const eqModeTag = document.getElementById('eqModeTag');
+      if (eqModeTag) eqModeTag.innerText = `(${modeM}, ${modeN})`;
     }
 
     function renderStaticMath() {
+      if (!window.katex) return;
+      const generalContainer = document.getElementById('mathGeneralEquation');
+      if (generalContainer) {
+        katex.render(
+          'u_{m,n}(x,y,t) = A \\sin\\left(m\\pi \\frac{x}{L}\\right) \\sin\\left(n\\pi \\frac{y}{L}\\right) \\cos(\\omega t)',
+          generalContainer,
+          { throwOnError: false, displayMode: true }
+        );
+      }
       katex.render('m', document.getElementById('mathParamM'));
       katex.render('n', document.getElementById('mathParamN'));
       katex.render('A', document.getElementById('mathParamA'));
@@ -636,6 +668,7 @@
     document.getElementById('sliderSpeed').addEventListener('input', (e) => {
       speed = parseFloat(e.target.value);
       document.getElementById('valSpeed').innerText = `${speed.toFixed(1)}x`;
+      updateLaTeXDisplay();
     });
 
     // Preset Buttons
@@ -754,11 +787,14 @@
     }
 
     // --- INIT ON LOAD ---
-    window.onload = function() {
+    renderStaticMath();
+    updateLaTeXDisplay();
+
+    window.addEventListener('load', () => {
       renderStaticMath();
       updateLaTeXDisplay();
       animate();
-    };
+    });
   </script>
 
 <script>window.QUANTA_LOCAL_BANK = [];</script>
@@ -767,7 +803,7 @@
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const END = new Date('2026-12-10T03:00:00Z').getTime(); // 05-dic-2026 23:59:59 Chile.
+const END = new Date('2026-12-10T03:00:00Z').getTime(); // 09-dic-2026 23:59:59 Chile.
 const DBKEY = 'quanta_profiles_v3';
 const LOCAL_QUESTION_BANK = window.QUANTA_LOCAL_BANK || [];
 const ROUND_SIZE = 10, MAX_ATTEMPTS = 3, SECONDS = 20;
@@ -781,7 +817,7 @@ const today = () => {
   return `${p.year}-${p.month}-${p.day}`;
 };
 const setText = (id, value) => { const node=$(id); if(node) node.textContent=String(value); };
-  function escapeHtml(str) {
+function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function renderMathHtml(text) {
@@ -869,7 +905,6 @@ function localAdvanceExpired(){
   const p=localProfile();if(!p?.active)return;
   const r=p.active;
   if(Date.now()-r.started>120000){localFinish();return;}
-  // La pregunta vencida sigue en pantalla; el tiempo límite se aplica al responder.
 }
 function localFinish(){
   const p=localProfile(),r=p?.active;if(!r)return;
@@ -1076,7 +1111,6 @@ async function importBackup(file){
     const key=keyName(parsed.user.name);
     if(state.db.users[key]&&!confirm(`Ya existe ${parsed.user.name}. ¿Reemplazar la información local de esta cuenta con el respaldo?`))return;
     const allowed=new Set(LOCAL_QUESTION_BANK.map(q=>q.id));parsed.user.seen=[...new Set(parsed.user.seen.filter(x=>allowed.has(x)))];
-    // Rondas antiguas podrían referir IDs fuera del banco actual; se descartan.
     parsed.user.active=null;state.db.users[key]=parsed.user;state.db.session=null;saveDb();
     status('Respaldo importado. Ahora inicia sesión con tu nombre y PIN.');openAuth('login');
   }catch(e){status(e.message,true);}
@@ -1146,7 +1180,6 @@ async function boot(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
-
 </script>
 
 <script>
