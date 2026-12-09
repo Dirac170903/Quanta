@@ -13,16 +13,15 @@ if(fs.existsSync(envFile))for(const line of fs.readFileSync(envFile,'utf8').spli
   process.env[m[1]]=m[2].replace(/^['"]|['"]$/g,'');
 }
 const PORT=Number(process.env.QUANTA_PORT||3000);
-// 2026-12-10T03:00:00Z = 2026-12-10 00:00:00 UTC (fin del 9 de diciembre en Chile -03:00)
-const END=Date.parse(process.env.QUANTA_TOURNAMENT_END||'2026-12-10T03:00:00Z');
+// 2026-12-11T03:00:00Z = fin del jueves 10 de diciembre de 2026 en Chile (-03:00)
+const END=Date.parse(process.env.QUANTA_TOURNAMENT_END||'2026-12-11T03:00:00Z');
 const ADMIN_KEY=String(process.env.QUANTA_ADMIN_KEY||'');
 const RESET_SCORES=String(process.env.QUANTA_RESET_SCORES||'').toLowerCase()==='true';
 const DATA_DIR=path.resolve(__dirname,process.env.QUANTA_DATA_DIR||'private-data');
 const DB_PATH=path.join(DATA_DIR,'accounts.json');
 const cleanMath=s=>String(s||'')
   .replace(/\x0c(rac)/g,'\\f$1')
-  .replace(/\x09(heta|imes|au|ext)/g,'\\t$1')
-  .replace(/\x0d(ho|ight)/g,'\\r$1')
+  .replace(/\x09(heta|imes|au|ext)/g,'\\t$1') .replace(/\x0d(ho\vert{}ight)/g,'\\r$1')
   .replace(/\\\\([a-zA-Z]+)/g,'\\$1');
 const RAW_BANK=JSON.parse(fs.readFileSync(path.join(__dirname,'data','questions.json'),'utf8'));
 const seenQuestions=new Set();
